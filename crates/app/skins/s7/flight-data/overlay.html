@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Flight Data</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+
+  <div class="topbar-wrapper">
+
+    <div class="topbar">
+
+      <div class="wing left">
+        <span class="pair"><span class="label">HDG</span><span class="value" id="hdg">---</span>&deg;</span>
+        <span class="filler"> | </span>
+        <span class="pair"><span class="label">IAS</span><span class="value" id="ias">---</span><span class="postfix">kt</span></span>
+        <span class="pair"><span class="label">GS</span><span class="value" id="gs">---</span><span class="postfix">kt</span></span>
+        <span class="filler"> | </span>
+        <span class="pair"><span class="label">ALT</span><span class="value" id="alt">---</span><span class="postfix">ft</span></span>
+        <span class="filler muted"> | </span>
+        <span class="pair"><span class="label">VS</span><span class="value" id="vs">---</span><span class="postfix">ft</span></span>
+      </div>
+
+      <div class="wing right">
+        <span class="pair"><span class="label">AC</span><span class="value strong" id="aircraft">---</span></span>
+        <span class="pair"><span class="label">REG</span><span class="value strong" id="reg">---</span></span>
+        <span class="pair"><span class="label">CS</span><span class="value strong" id="callsign">---</span></span>
+        <span class="filler"> | </span>
+        <span class="pair"><span class="label">DIST</span><span class="value" id="dist">---</span><span class="postfix">nm</span></span>
+        <span class="phase-value" id="phase">---</span>
+      </div>
+
+      <div class="center-plate">
+        <span class="plate-value" id="origin">----</span>
+        <span class="plate-arrow">✈</span>
+        <span class="plate-value" id="destination">----</span>
+      </div>
+
+    </div>
+
+    <div class="progress">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
+
+  </div>
+
+  <div class="message" id="message"></div>
+
+  <!-- OVERLAY FLESH AND BONES -->
+  <script src="/bin/shared/ws-client.js"></script>
+  <script src="./script.js"></script>
+</body>
+</html>

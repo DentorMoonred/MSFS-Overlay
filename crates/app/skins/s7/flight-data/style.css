@@ -1,0 +1,278 @@
+/*************************
+       FLIGHT DATA
+ ************************/
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: transparent;
+  font-family: var(--font-main);
+  color: var(--text);
+  font-variant-ligatures: common-ligatures discretionary-ligatures historical-ligatures contextual;
+  font-feature-settings: "liga" 1, "dlig" 1, "hlig" 1, "clig" 1, "calt" 1;
+}
+
+/* ── Wrapper ── */
+.topbar-wrapper {
+  position: fixed;
+  top: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: calc(100% - 24px);
+}
+
+/* ── Main bar ── */
+.topbar {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  height: 44px;
+  overflow: hidden;
+  padding: 0 10px;
+}
+
+/* ── Wings ── */
+.wing {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  height: 100%;
+  gap: 16px;
+}
+
+/* Left wing: skew the background so left edge slopes \ */
+.wing.left {
+  padding: 0 160px 0 32px;
+  justify-content: flex-start;
+}
+
+.wing.left::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--panel);
+  z-index: -1;
+  background:
+  linear-gradient(
+    to right,
+    rgba(220 220 220 / 1) 0%,
+    rgba(247 247 248 / 1) 100%
+  );
+  border-radius: 24px 0 0 24px;
+}
+
+/* Right wing: skew the background so right edge slopes / */
+.wing.right {
+  padding: 0 32px 0 160px;
+  justify-content: flex-end;
+}
+
+.wing.right::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--panel);
+  z-index: -1;
+  background:
+    linear-gradient(
+	to left,
+    rgba(220 220 220 / 1) 0%,
+    rgba(247 247 248 / 1) 100%
+    );
+	border-radius: 0 24px 24px 0;
+}
+
+/* ── Center plate ── */
+.center-plate {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 280px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: var(--accent);
+  z-index: 1;
+  box-shadow: 0 0 48px 0 rgba(0, 0, 0, .5);
+  border-radius: 24px;
+}
+
+.plate-value {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  font-variant-numeric: tabular-nums;
+  color: var(--secondary);
+  font: 600 18px/1 var(--font-sans);
+}
+
+.plate-arrow {
+  font-size: 14px;
+  opacity: 0.75;
+  color: var(--secondary);
+  font: 200 20px/1 var(--font-sans);
+}
+
+/* ── Content ── */
+.pair {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.label {
+  display: inline-flex;
+  /* min-width: 3ch; */
+  text-align: right;
+  font-family: var(--font-sans);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  align-content: center;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  font-variation-settings:
+    "opsz" 10,
+    "slnt" 0,
+    "wdth" 65,
+    "ROND" 0;
+  transform: translateY(-1.5px);
+}
+
+.value {
+  display: inline-flex;
+  /* min-width: 5ch; */
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.value.strong {
+  display: inline-flex;
+  /* max-width: 8ch; */
+  text-align: right;
+  font-size: 15px;
+  font-weight: 400;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-transform: uppercase;
+  font-variation-settings:
+    "opsz" 15,
+    "slnt" 0,
+    "wdth" 85,
+    "ROND" 0;
+}
+
+.value.muted {
+  display: inline-flex;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--text-muted);
+}
+
+.postfix {
+  display: inline-flex;
+  /* min-width: 2ch; */
+  text-align: left;
+  font-family: var(--font-sans);
+  font-weight: 200;
+  font-size: 13px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  letter-spacing: -0.025em;
+  font-variation-settings:
+    "opsz" 10,
+    "slnt" -10,
+    "wdth" 65,
+    "ROND" 0;
+}
+
+.filler {
+  display: inline-flex;
+  font-family: var(--font-sans);
+  font-weight: 200;
+  /* color: var(--text-muted); */
+}
+
+.phase-value {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  color: var(--accent);
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+  margin-left: 4px;
+  white-space: nowrap;
+  font-variation-settings:
+    "opsz" 15,
+    "slnt" 0,
+    "wdth" 105,
+    "ROND" 0;
+}
+
+/* ── Progress under the bar ── */
+.progress {
+  position: relative;
+  height: 4px;
+  margin: 2px 18px 0;
+  background: var(--secondary);
+  border-radius: 2px;
+}
+
+.progress-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 0%;
+  background: var(--primary);
+  transition: width 0.4s ease-out;
+}
+
+/* ── Toast ── */
+.message {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 12px 24px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  font-family: var(--font-main);
+  font-size: 16px;
+  color: var(--text);
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+
+.message.show {
+  opacity: 1;
+}
+
+/* ─────────────────────────────────────
+   DEBUG BORDERS — remove this block
+   ───────────────────────────────────── */
+/* .topbar-wrapper { outline: 1px solid rgba(0, 255, 0, 0.6); } */
+/* .topbar         { outline: 1px solid rgba(255, 255, 0, 0.6); } */
+/* .wing.left::before,
+.wing.right::after { outline: 1px dashed rgba(255, 0, 0, 0.8); } */
+/* .center-plate   { outline: 2px solid rgba(0, 150, 255, 0.9); } */
+/* .progress       { outline: 1px solid rgba(255, 0, 255, 0.6); } */
+/* ─────────────────────────────────────
+   END DEBUG
+   ───────────────────────────────────── */

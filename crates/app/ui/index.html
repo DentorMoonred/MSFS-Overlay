@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html>
+	<head>
+		<meta charset="UTF-8">
+			<title>MSFS Overlay</title>
+			<style>
+				* { box-sizing: border-box; }
+				body, html { margin: 0; height: 100vh; font-family: 'Segoe UI', sans-serif; background: #1a1a1f; color: #e8e8e8; font-size: 13px; display: flex; flex-direction: column; overflow: hidden; }
+				.tabs { display: flex; border-bottom: 1px solid #2e2e38; background: #14141a; flex-shrink: 0; }
+				.tab { padding: 10px 14px; cursor: pointer; opacity: 0.6; border-bottom: 2px solid transparent; display: flex; align-items: center; gap: 6px; font-size: 12px; letter-spacing: 0.3px; }
+				.tab:hover { opacity: 0.85; }
+				.tab.active { opacity: 1; border-bottom-color: #4fb4ff; }
+
+				.tab-icon { width: 20px; height: 20px; flex-shrink: 0; background-color: currentColor; -webkit-mask-size: contain; -webkit-mask-repeat: no-repeat; -webkit-mask-position: center; mask-size: contain; mask-repeat: no-repeat; mask-position: center; }
+				.icon-on-air       { mask-image: url('icons/24x24-on-air.svg'); -webkit-mask-image: url('icons/24x24-on-air.svg'); }
+				.icon-intro        { mask-image: url('icons/24x24-intro.svg'); -webkit-mask-image: url('icons/24x24-intro.svg'); }
+				.icon-intermission { mask-image: url('icons/24x24-intermission.svg'); -webkit-mask-image: url('icons/24x24-intermission.svg'); }
+				.icon-outro        { mask-image: url('icons/24x24-outro.svg'); -webkit-mask-image: url('icons/24x24-outro.svg'); }
+				.icon-banners      { mask-image: url('icons/24x24-banners.svg'); -webkit-mask-image: url('icons/24x24-banners.svg'); }
+				.icon-config       { mask-image: url('icons/24x24-config.svg'); -webkit-mask-image: url('icons/24x24-config.svg'); }
+
+				.content { flex: 1; overflow-y: auto; padding: 16px 20px; }
+				.page { display: none; }
+				.page.active { display: block; }
+				.status-strip { display: flex; gap: 18px; align-items: center; margin-bottom: 14px; font-size: 12px; padding: 8px 12px; background: #232329; border-radius: 4px; }
+				.status-strip .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+				.dot.on { background: #4ade80; box-shadow: 0 0 6px #4ade80; }
+				.dot.off { background: #555; }
+				.status-strip .live b { font-family: 'Cascadia Mono', monospace; color: #fff; margin-left: 4px; }
+				.status-strip .live { opacity: 0.85; }
+				.selector-row { display: flex; gap: 8px; margin-bottom: 10px; }
+				.selector-row select { flex: 1; padding: 8px 10px; background: #232329; border: 1px solid #33333d; color: #e8e8e8; border-radius: 4px; font-family: inherit; font-size: 13px; }
+				.selector-row select:focus { outline: none; border-color: #4fb4ff; }
+				.save-btn { padding: 8px 18px; background: #4fb4ff; color: #0a0a0d; border: none; border-radius: 4px; cursor: pointer; font-weight: 600; font-family: inherit; transition: opacity 0.15s; }
+				.save-btn:hover:not(:disabled) { background: #6cc4ff; }
+				.save-btn:disabled { background: #2e2e38; color: #555; cursor: default; }
+				.preview-wrap { width: 100%; aspect-ratio: 16 / 9; overflow: hidden; position: relative; border: 1px solid #2e2e38; border-radius: 4px; background: #0f0f13; }
+				.preview-frame { width: 1920px; height: 1080px; border: 0; position: absolute; top: 0; left: 0; transform-origin: top left; transform: scale(0.4); pointer-events: none; }
+				.saved-toast { color: #4ade80; font-size: 11px; margin-top: 8px; opacity: 0; transition: opacity 0.3s; }
+				.saved-toast.show { opacity: 1; }
+				.url-box { background: #232329; padding: 8px 12px; border-radius: 4px; font-family: 'Cascadia Mono', monospace; font-size: 11px; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; }
+				.url-box code { word-break: break-all; opacity: 0.85; }
+				.url-box button { padding: 4px 10px; font-size: 11px; background: #2e2e38; color: #e8e8e8; border: none; border-radius: 4px; cursor: pointer; font-family: inherit; }
+				.url-box button:hover { background: #3a3a48; }
+				h3 { font-size: 11px; margin: 16px 0 10px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.7; font-weight: 600; }
+				h3:first-child { margin-top: 0; }
+				.config-row { display: flex; gap: 8px; margin-bottom: 14px; }
+				.config-row input { flex: 1; padding: 8px 10px; background: #232329; border: 1px solid #33333d; color: #e8e8e8; border-radius: 4px; font-family: inherit; }
+				.config-row input:focus { outline: none; border-color: #4fb4ff; }
+				.config-row button { padding: 8px 16px; background: #2e2e38; color: #e8e8e8; border: none; border-radius: 4px; cursor: pointer; font-family: inherit; }
+				.config-row button:hover { background: #3a3a48; }
+				label { display: block; margin-bottom: 6px; opacity: 0.7; font-size: 12px; }
+				.result { background: #232329; padding: 10px 12px; border-radius: 4px; font-family: 'Cascadia Mono', monospace; font-size: 11px; white-space: pre-wrap; margin-bottom: 14px; display: none; border-left: 3px solid #4fb4ff; }
+				.result.show { display: block; }
+				.result.ok { border-left-color: #4ade80; }
+				.result.err { border-left-color: #ef4444; }
+				/* ── Skin bar ─────────────────────────────────── */
+				.skin-bar { display: flex; align-items: center; gap: 8px; padding: 8px 20px; background: #18181e; border-bottom: 1px solid #2e2e38; flex-shrink: 0; font-size: 12px; }
+				.skin-bar label { opacity: 0.6; text-transform: uppercase; letter-spacing: 1px; font-size: 11px; font-weight: 600; }
+				.skin-bar select { padding: 5px 8px; background: #232329; border: 1px solid #33333d; color: #e8e8e8; border-radius: 4px; font-family: inherit; font-size: 12px; min-width: 220px; }
+				.skin-bar select:focus { outline: none; border-color: #4fb4ff; }
+				.skin-bar #skin-reset { padding: 5px 10px; background: #2e2e38; color: #e8e8e8; border: none; border-radius: 4px; cursor: pointer; font-family: inherit; font-size: 11px; }
+				.skin-bar #skin-reset:hover:not(:disabled) { background: #3a3a48; }
+				.skin-bar #skin-reset:disabled { opacity: 0.4; cursor: default; }
+				.skin-bar #skin-status { opacity: 0.7; font-style: italic; font-size: 11px; color: #f5b94b; }
+			</style>
+		</head>
+	<body>
+
+		<div class="tabs">
+			<div class="tab active" data-tab="on-air">
+				<span class="tab-icon icon-on-air"></span>
+				<span data-i18n="tab.on_air">On Air</span>
+			</div>
+			<div class="tab" data-tab="intro">
+				<span class="tab-icon icon-intro"></span>
+				<span data-i18n="tab.intro">Intro</span>
+			</div>
+			<div class="tab" data-tab="intermission">
+				<span class="tab-icon icon-intermission"></span>
+				<span data-i18n="tab.intermission">Intermission</span>
+			</div>
+			<div class="tab" data-tab="outro">
+				<span class="tab-icon icon-outro"></span>
+				<span data-i18n="tab.outro">Outro</span>
+			</div>
+			<div class="tab" data-tab="banners">
+				<span class="tab-icon icon-banners"></span>
+				<span data-i18n="tab.banners">Banners</span>
+			</div>
+			<div class="tab" data-tab="config">
+				<span class="tab-icon icon-config"></span>
+				<span data-i18n="tab.config">Config</span>
+			</div>
+		</div>
+		<div class="skin-bar">
+			<label for="skin-select">Skin:</label>
+			<select id="skin-select"></select>
+			<button id="skin-reset" disabled="">Reset overrides</button>
+			<span id="skin-status"></span>
+		</div>
+		<div class="content">
+			<!-- ON AIR -->
+			<div class="page active" id="page-on-air">
+				<div class="status-strip">
+					<span>
+						<span class="dot off" id="dot-sim"></span>
+						<span data-i18n="status.msfs">MSFS</span>
+					</span>
+					<span>
+						<span class="dot off" id="dot-sb"></span>
+						<span data-i18n="status.simbrief">SimBrief</span>
+					</span>
+					<span class="live">
+						<span data-i18n="status.ias">IAS</span>
+						<b id="live-ias">---</b>
+					</span>
+					<span class="live">
+						<span data-i18n="status.alt">ALT</span>
+						<b id="live-alt">---</b>
+					</span>
+					<span class="live">
+						<span data-i18n="status.cs">CS</span>
+						<b id="live-cs">---</b>
+					</span>
+				</div>
+				<div class="selector-row">
+					<select class="template-select" data-kind="flight-data"></select>
+					<button class="save-btn" data-kind="flight-data" data-i18n="btn.save" disabled="">Save</button>
+				</div>
+				<div class="preview-wrap">
+					<iframe class="preview-frame" data-kind="flight-data"></iframe>
+				</div>
+				<div class="saved-toast" data-kind="flight-data" data-i18n="btn.saved">Saved. Refresh the OBS source.</div>
+				<div class="url-box">
+					<code>http://127.0.0.1:8765/active/flight-data</code>
+					<button data-url="http://127.0.0.1:8765/active/flight-data" data-i18n="btn.copy">Copy</button>
+				</div>
+			</div>
+
+			<!-- INTRO -->
+			<div class="page" id="page-intro">
+				<div class="selector-row">
+					<select class="template-select" data-kind="intro"></select>
+					<button class="save-btn" data-kind="intro" data-i18n="btn.save" disabled="">Save</button>
+				</div>
+				<div class="preview-wrap">
+					<iframe class="preview-frame" data-kind="intro"></iframe>
+				</div>
+				<div class="saved-toast" data-kind="intro" data-i18n="btn.saved">Saved. Refresh the OBS source.</div>
+				<div class="url-box">
+					<code>http://127.0.0.1:8765/active/intro</code>
+					<button data-url="http://127.0.0.1:8765/active/intro" data-i18n="btn.copy">Copy</button>
+				</div>
+			</div>
+
+			<!-- INTERMISSION -->
+			<div class="page" id="page-intermission">
+				<div class="selector-row">
+					<select class="template-select" data-kind="intermission"></select>
+					<button class="save-btn" data-kind="intermission" data-i18n="btn.save" disabled="">Save</button>
+				</div>
+				<div class="preview-wrap">
+					<iframe class="preview-frame" data-kind="intermission"></iframe>
+				</div>
+				<div class="saved-toast" data-kind="intermission" data-i18n="btn.saved">Saved. Refresh the OBS source.</div>
+				<div class="url-box">
+					<code>http://127.0.0.1:8765/active/intermission</code>
+					<button data-url="http://127.0.0.1:8765/active/intermission" data-i18n="btn.copy">Copy</button>
+				</div>
+			</div>
+
+			<!-- OUTRO -->
+			<div class="page" id="page-outro">
+				<div class="selector-row">
+					<select class="template-select" data-kind="outro"></select>
+					<button class="save-btn" data-kind="outro" data-i18n="btn.save" disabled="">Save</button>
+				</div>
+				<div class="preview-wrap">
+					<iframe class="preview-frame" data-kind="outro"></iframe>
+				</div>
+				<div class="saved-toast" data-kind="outro" data-i18n="btn.saved">Saved. Refresh the OBS source.</div>
+				<div class="url-box">
+					<code>http://127.0.0.1:8765/active/outro</code>
+					<button data-url="http://127.0.0.1:8765/active/outro" data-i18n="btn.copy">Copy</button>
+				</div>
+			</div>
+
+			<!-- BANNERS -->
+			<div class="page" id="page-banners">
+				<h3 data-i18n="banner.horizontal">Horizontal Banner</h3>
+				<div class="selector-row">
+					<select class="template-select" data-kind="banner-horizontal"></select>
+					<button class="save-btn" data-kind="banner-horizontal" data-i18n="btn.save" disabled="">Save</button>
+				</div>
+				<div class="preview-wrap">
+					<iframe class="preview-frame" data-kind="banner-horizontal"></iframe>
+				</div>
+				<div class="saved-toast" data-kind="banner-horizontal" data-i18n="btn.saved">Saved.</div>
+				<div class="url-box">
+					<code>http://127.0.0.1:8765/active/banner-horizontal</code>
+					<button data-url="http://127.0.0.1:8765/active/banner-horizontal" data-i18n="btn.copy">Copy</button>
+				</div>
+
+				<h3 style="margin-top: 24px;" data-i18n="banner.vertical">Vertical Banner</h3>
+				<div class="selector-row">
+					<select class="template-select" data-kind="banner-vertical"></select>
+					<button class="save-btn" data-kind="banner-vertical" data-i18n="btn.save" disabled="">Save</button>
+				</div>
+				<div class="preview-wrap">
+					<iframe class="preview-frame" data-kind="banner-vertical"></iframe>
+				</div>
+				<div class="saved-toast" data-kind="banner-vertical" data-i18n="btn.saved">Saved.</div>
+				<div class="url-box">
+					<code>http://127.0.0.1:8765/active/banner-vertical</code>
+					<button data-url="http://127.0.0.1:8765/active/banner-vertical" data-i18n="btn.copy">Copy</button>
+				</div>
+			</div>
+
+			<!-- CONFIG -->
+			<div class="page" id="page-config">
+				<h3 data-i18n="config.simbrief_title">SimBrief</h3>
+				<label for="pilot-id" data-i18n="config.pilot_id">Pilot ID (numeric)</label>
+				<div class="config-row">
+					<input type="text" id="pilot-id" placeholder="e.g. 1021034">
+						<button id="test-sb" data-i18n="config.test">Test</button>
+					</div>
+				<div class="result" id="sb-result"></div>
+
+				<label for="refresh-min" data-i18n="config.refresh_min">Refresh every (minutes)</label>
+				<input type="number" id="refresh-min" value="10" min="1" max="120" style="width: 100%; padding: 8px 10px; background: #232329; border: 1px solid #33333d; color: #e8e8e8; border-radius: 4px; margin-bottom: 14px; font-family: inherit;">
+
+					<h3 data-i18n="config.lang_title">Interface Language</h3>
+					<select id="lang" style="width: 100%; padding: 8px 10px; background: #232329; border: 1px solid #33333d; color: #e8e8e8; border-radius: 4px; margin-bottom: 14px; font-family: inherit;">
+						<option value="en">English</option>
+						<option value="ru">Русский</option>
+					</select>
+
+					<button class="save-btn" id="save-config" style="width: 100%;" data-i18n="config.save_btn">Save settings</button>
+					<div class="result" id="save-result"></div>
+				</div>
+		</div>
+
+		<script>
+			const {invoke} = window.__TAURI__.core;
+			const $ = (s) => document.querySelector(s);
+			const $$ = (s) => document.querySelectorAll(s);
+			let translations = {};
+
+			// ─── Локализация ───────────────────────────────────
+			async function loadLocale(lang) {
+			try {
+			// Если язык не en/ru, откатываемся на en
+			const safeLang = (lang === 'ru') ? 'ru' : 'en';
+			const resp = await fetch(`./locales/${safeLang}.json`);
+			translations = await resp.json();
+
+			document.querySelectorAll('[data-i18n]').forEach(el => {
+			const key = el.dataset.i18n;
+			if (translations[key]) {
+			el.textContent = translations[key];
+			}
+			});
+			} catch (e) {
+			console.error('Failed to load locale:', e);
+			}
+			}
+
+			// ─── Вкладки ───────────────────────────────────────
+			$$('.tab').forEach(t => {
+			t.addEventListener('click', () => {
+			$$('.tab').forEach(x => x.classList.remove('active'));
+			$$('.page').forEach(x => x.classList.remove('active'));
+			t.classList.add('active');
+			$('#page-' + t.dataset.tab).classList.add('active');
+			setTimeout(updatePreviewScales, 50);
+			});
+			});
+
+			// ─── Список шаблонов + инициализация dropdowns ────
+			let allSkins = [];
+			let allTemplates = [];   // по-прежнему нужно для backward compat
+			let settingsCache = null;
+
+			async function initTemplates() {
+			allSkins = await invoke('get_skins');
+			const settings = await invoke('get_settings');
+			settingsCache = settings;
+
+			// Загружаем язык из настроек (с защитой от en-US, ru-RU и т.п.)
+			const rawLang = settings.language || 'en';
+			const safeLang = rawLang.startsWith('ru') ? 'ru' : 'en';
+			const langSel = $('#lang');
+			if (langSel) langSel.value = safeLang;
+			await loadLocale(safeLang);
+
+			// Заполняем per-kind dropdown'ы, группируя варианты по скинам
+			$$('.template-select').forEach(sel => {
+			const kind = sel.dataset.kind;
+			const activePath = settings.active[kind] || '';
+			sel.innerHTML = '';
+
+			// Skin Selector
+			let hasAny = false;
+			allSkins.forEach(skin => {
+			const kindInfo = skin.kinds.find(k => k.kind === kind);
+			if (!kindInfo || kindInfo.variants.length === 0) return;
+			hasAny = true;
+
+			const builtinMark = skin.source === 'builtin' ? ' (built-in)' : '';
+
+			kindInfo.variants.forEach(v => {
+			const opt = document.createElement('option');
+			opt.value = v.path;
+			opt.dataset.active = (v.path === activePath) ? '1' : '0';
+			opt.dataset.skinId = skin.id;
+
+			const variantSuffix = kindInfo.variants.length > 1 ? ` · ${v.name}` : '';
+			const dot = (v.path === activePath) ? '● ' : '';
+			opt.textContent = dot + skin.name + builtinMark + variantSuffix;
+
+			sel.appendChild(opt);
+			});
+			});
+
+			if (!hasAny) {
+			const opt = document.createElement('option');
+			opt.textContent = '(no variants)';
+			opt.value = '';
+			sel.appendChild(opt);
+			sel.disabled = true;
+			const frame = $(`.preview-frame[data-kind="${kind}"]`);
+			if (frame) frame.srcdoc = `<body style="background:#1a1a1f;color:#666;font-family:sans-serif;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;font-size:12px">
+				No templates for "${kind}"<br>Add a skin with this kind</body>`;
+			return;
+			}
+
+			sel.disabled = false;
+			// Выбираем текущий путь, если он существует в списке
+			const exists = Array.from(sel.options).some(o => o.value === activePath);
+			if (exists) {
+			sel.value = activePath;
+			} else if (sel.options.length > 0) {
+			sel.selectedIndex = 0;
+			}
+
+			const frame = $(`.preview-frame[data-kind="${kind}"]`);
+			if (frame && sel.value) frame.src = `http://127.0.0.1:8765/${sel.value}/overlay.html?v=${Date.now()}`;
+			updateSaveState(kind, sel);
+			});
+
+			// Skin dropdown
+			initSkinBar(settings);
+
+			if (settings.simbrief.pilot_id) $('#pilot-id').value = settings.simbrief.pilot_id;
+			$('#refresh-min').value = settings.simbrief.refresh_interval_min;
+			}
+
+			// ─── Skin bar ───────────────────────────────────
+			let skinBarBound = false;
+
+			function initSkinBar(settings) {
+			const sel = $('#skin-select');
+			const reset = $('#skin-reset');
+			sel.innerHTML = '';
+
+			allSkins.forEach(skin => {
+			const opt = document.createElement('option');
+			opt.value = skin.id;
+			opt.textContent = skin.name + (skin.source === 'builtin' ? ' (built-in)' : '');
+			sel.appendChild(opt);
+			});
+
+			const current = settings.skin && allSkins.some(s => s.id === settings.skin)
+			? settings.skin
+			: (allSkins[0]?.id || '');
+			if (current) sel.value = current;
+
+			updateSkinStatus(settings);
+
+			if (!skinBarBound) {
+			sel.addEventListener('change', async () => {
+			try {
+			await invoke('set_skin', { skinId: sel.value });
+			await initTemplates();
+			} catch (e) { alert('set_skin failed: ' + e); }
+			});
+
+			reset.addEventListener('click', async () => {
+			try {
+			await invoke('set_skin', { skinId: sel.value });
+			await initTemplates();
+			} catch (e) { alert('reset failed: ' + e); }
+			});
+
+			skinBarBound = true;
+			}
+			}
+
+			function computeOverrides(settings) {
+			if (!settings.skin) return [];
+			const skin = allSkins.find(s => s.id === settings.skin);
+			if (!skin) return [];
+			const overrides = [];
+			skin.kinds.forEach(kindInfo => {
+			const currentPath = settings.active[kindInfo.kind];
+			if (!currentPath) return;
+			const fromSkinPaths = kindInfo.variants.map(v => v.path);
+			if (!fromSkinPaths.includes(currentPath)) {
+			overrides.push(kindInfo.kind);
+			}
+			});
+			return overrides;
+			}
+
+			function updateSkinStatus(settings) {
+			const overrides = computeOverrides(settings);
+			const status = $('#skin-status');
+			const reset = $('#skin-reset');
+			if (overrides.length === 0) {
+			status.textContent = '';
+			reset.disabled = true;
+			} else {
+			status.textContent = `⚠ ${overrides.length} override${overrides.length > 1 ? 's' : ''}: ${overrides.join(', ')}`;
+			reset.disabled = false;
+			}
+			}
+
+			function updateSaveState(kind, sel) {
+			const btn = $(`.save-btn[data-kind="${kind}"]`);
+			if (!btn) return;
+			const opt = sel.querySelector(`option[value="${sel.value}"]`);
+			btn.disabled = opt?.dataset.active === '1';
+			}
+
+			// ─── Обработчики ───────────────────────────────────
+			$$('.template-select').forEach(sel => {
+			sel.addEventListener('change', () => {
+			const kind = sel.dataset.kind;
+			const frame = $(`.preview-frame[data-kind="${kind}"]`);
+			if (frame && sel.value) frame.src = `http://127.0.0.1:8765/${sel.value}/overlay.html?v=${Date.now()}`;
+			updateSaveState(kind, sel);
+			});
+			});
+
+			$$('.save-btn[data-kind]').forEach(btn => {
+			btn.addEventListener('click', async () => {
+			const kind = btn.dataset.kind;
+			const sel = $(`.template-select[data-kind="${kind}"]`);
+			try {
+			await invoke('set_active', {kind, path: sel.value});
+			sel.querySelectorAll('option').forEach(o => {
+			const name = o.textContent.replace(/^● /, '');
+			const isActive = o.value === sel.value;
+			o.textContent = (isActive ? '● ' : '') + name;
+			o.dataset.active = isActive ? '1' : '0';
+			});
+			updateSaveState(kind, sel);
+			const freshSettings = await invoke('get_settings');
+			settingsCache = freshSettings;
+			updateSkinStatus(freshSettings);
+			const toast = $(`.saved-toast[data-kind="${kind}"]`);
+			if (toast) {
+			toast.classList.add('show');
+			setTimeout(() => toast.classList.remove('show'), 2500);
+			}
+			} catch (e) { alert('Save failed: ' + e); }
+			});
+			});
+
+			$$('.url-box button').forEach(btn => {
+			btn.addEventListener('click', () => {
+			navigator.clipboard.writeText(btn.dataset.url);
+			const orig = btn.textContent;
+			btn.textContent = translations['btn.copied'] || 'Copied';
+			setTimeout(() => btn.textContent = orig, 1500);
+			});
+			});
+
+			$('#test-sb').addEventListener('click', async () => {
+			const pid = $('#pilot-id').value.trim();
+			const out = $('#sb-result');
+			if (!pid) {
+			out.textContent = 'Enter Pilot ID';
+			out.className = 'result show err';
+			return;
+			}
+			out.textContent = translations['config.testing'] || 'Testing...';
+			out.className = 'result show';
+			try {
+			const plan = await invoke('test_simbrief', {pilotId: pid});
+			out.textContent = `OK\n${plan.origin_icao ?? '?'} → ${plan.destination_icao ?? '?'}\nCallsign: ${plan.callsign ?? '—'}\nReg: ${plan.registration ?? '—'}`;
+			out.className = 'result show ok';
+			} catch (e) {
+			out.textContent = (translations['config.error'] || 'Error: ') + e;
+			out.className = 'result show err';
+			}
+			});
+
+			$('#save-config').addEventListener('click', async () => {
+			const out = $('#save-result');
+			try {
+			const settings = await invoke('get_settings');
+			settings.simbrief.pilot_id = $('#pilot-id').value.trim() || null;
+			settings.simbrief.refresh_interval_min = parseInt($('#refresh-min').value) || 10;
+			settings.language = $('#lang').value;
+			await invoke('save_settings', {settings});
+
+			// Мгновенно применяем новый язык
+			await loadLocale(settings.language);
+
+			out.textContent = translations['config.saved_ok'] || 'Saved.';
+			out.className = 'result show ok';
+			setTimeout(() => out.className = 'result', 2000);
+			} catch (e) {
+			out.textContent = (translations['config.error'] || 'Error: ') + e;
+			out.className = 'result show err';
+			}
+			});
+
+			// ─── WebSocket live-данные ────────────────────────
+			let ws;
+			function connectWs() {
+			try {
+			ws = new WebSocket('ws://127.0.0.1:8765/ws');
+			ws.onmessage = (e) => {
+			const msg = JSON.parse(e.data);
+			if (msg.type === 'FlightData') {
+			const d = msg.payload;
+			$('#dot-sim').className = 'dot on';
+			$('#live-ias').textContent = (d.airspeed_kts ?? 0).toFixed(0);
+			$('#live-alt').textContent = (d.altitude_ft ?? 0).toFixed(0);
+			if (d.atc_id) $('#live-cs').textContent = d.atc_id;
+			} else if (msg.type === 'FlightPlan') {
+			$('#dot-sb').className = 'dot on';
+			if (msg.payload.callsign) $('#live-cs').textContent = msg.payload.callsign;
+			}
+			};
+			ws.onclose = () => {
+			$('#dot-sim').className = 'dot off';
+			$('#dot-sb').className = 'dot off';
+			setTimeout(connectWs, 2000);
+			};
+			} catch (e) { setTimeout(connectWs, 2000); }
+			}
+			connectWs();
+
+			initTemplates().then(() => {
+			updatePreviewScales();
+			setTimeout(updatePreviewScales, 200);
+			});
+
+			function updatePreviewScales() {
+			document.querySelectorAll('.preview-wrap').forEach(wrap => {
+			const frame = wrap.querySelector('.preview-frame');
+			if (!frame) return;
+			const scale = wrap.clientWidth / 1920;
+			frame.style.transform = `scale(${scale})`;
+			});
+			}
+
+			window.addEventListener('resize', updatePreviewScales);
+		</script>
+	</body>
+</html>

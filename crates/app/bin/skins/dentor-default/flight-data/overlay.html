@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Flight Data</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="../shared/theme.css">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <!-- SVG SPRITES -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+    <symbol id="icon-approach" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <g>
+        <line x1="4" y1="19.022" x2="20" y2="19.022" />
+        <path d="M9.533 11.019 L10.12 4.965 L11.086 5.224 L13.397 12.054 L17.261 13.09 C17.794 13.233 18.111 13.781 17.968 14.314 C17.825 14.848 17.277 15.164 16.743 15.022 L5.695 12.061 C4.808 11.823 4.197 11.013 4.212 10.095 L4.256 7.534 L5.221 7.793 L6.636 10.243 Z" />
+      </g>
+    </symbol>
+    <symbol id="icon-boarding" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <g>
+        <path d="M21 10 L21 16 C21 16.552 20.552 17 20 17 L4 17 C3.448 17 3 16.552 3 16 L3 10 C3 9.448 3.448 9 4 9 L20 9 C20.552 9 21 9.448 21 10 Z" />
+        <line x1="15" y1="11" x2="5" y2="11" />
+        <line x1="8" y1="14" x2="5" y2="14" />
+        <line x1="15" y1="14" x2="12" y2="14" />
+        <line x1="17" y1="9" x2="17" y2="17" />
+      </g>
+    </symbol>
+    <symbol id="icon-climb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <g>
+        <path d="M10.569 12.796 L8.05 7.259 L9.016 7 L14.432 11.76 L18.296 10.725 C18.83 10.582 19.378 10.899 19.521 11.432 C19.664 11.966 19.347 12.514 18.814 12.657 L7.765 15.617 C6.879 15.855 5.944 15.459 5.499 14.656 L4.256 12.417 L5.221 12.158 L7.671 13.572 Z" />
+      </g>
+    </symbol>
+    <symbol id="icon-cruise" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <g>
+        <path d="M18 11 C18.552 11 19 11.448 19 12 C19 12.552 18.552 13 18 13 L14 13 L14 13 L10 19 L9 19 L10 13 L7 13 L7 13 L5 15 L4 15 L5 12 L4 9 L5 9 L7 11 L7 11 L10 11 L9 5 L10 5 L14 11 Z" />
+      </g>
+    </symbol>
+    <symbol id="icon-deboarding" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <g>
+        <path d="M10 8 L14 8 C15.105 8 16 8.895 16 10 L16 17 C16 18.105 15.105 19 14 19 L10 19 C8.895 19 8 18.105 8 17 L8 10 C8 8.895 8.895 8 10 8 Z" />
+        <path d="M11 4 L13 4 C13.552 4 14 4.448 14 5 L14 16 C14 16.552 13.552 17 13 17 L11 17 C10.448 17 10 16.552 10 16 L10 5 C10 4.448 10.448 4 11 4 Z" />
+        <line x1="15" y1="19" x2="15" y2="20" />
+        <line x1="10" y1="10" x2="14" y2="10" />
+        <line x1="9" y1="19" x2="9" y2="20" />
+      </g>
+    </symbol>
+    <symbol id="icon-descent" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <g>
+        <path d="M9.533 11.998 L10.12 5.943 L11.086 6.202 L13.397 13.033 L17.261 14.068 C17.794 14.211 18.111 14.759 17.968 15.293 C17.825 15.826 17.277 16.143 16.743 16 L5.695 13.04 C4.808 12.802 4.197 11.992 4.212 11.074 L4.256 8.513 L5.221 8.772 L6.636 11.221 Z" />
+      </g>
+    </symbol>
+    <symbol id="icon-ground" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <g>
+        <path d="M11 7 C11 6.448 11.448 6 12 6 C12.552 6 13 6.448 13 7 L13 11 L13 11 L19 15 L19 16 L13 15 L13 18 L13 18 L15 20 L15 21 L12 20 L9 21 L9 20 L11 18 L11 18 L11 15 L5 16 L5 15 L11 11 Z" />
+        <polyline points="20,8 17,8 14,3 10,3 7,8 4,8" />
+      </g>
+    </symbol>
+    <symbol id="icon-takeoff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <g>
+        <line x1="4" y1="19.022" x2="20" y2="19.022" />
+        <path d="M10.569 11.796 L8.05 6.259 L9.016 6 L14.432 10.76 L18.296 9.725 C18.83 9.582 19.378 9.899 19.521 10.432 C19.664 10.966 19.347 11.514 18.814 11.657 L7.765 14.617 C6.879 14.855 5.944 14.459 5.499 13.656 L4.256 11.417 L5.221 11.158 L7.671 12.572 Z" />
+      </g>
+    </symbol>
+    <symbol id="icon-taxi" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <g>
+        <line x1="22" y1="3" x2="2" y2="3" />
+        <line x1="22" y1="21" x2="2" y2="21" />
+        <line x1="22" y1="12" x2="19" y2="12" />
+        <path d="M16 11 C16.552 11 17 11.448 17 12 C17 12.552 16.552 13 16 13 L12 13 L12 13 L8 19 L7 19 L8 13 L5 13 L5 13 L3 15 L2 15 L3 12 L2 9 L3 9 L5 11 L5 11 L8 11 L7 5 L8 5 L12 11 Z" />
+      </g>
+    </symbol>
+  </svg>
+
+  <div class="topbar-wrapper">
+
+    <div class="topbar">
+
+      <div class="wing left">
+        <!-- <span class="deco"></span> -->
+        <div class="compass">
+          <svg class="compass-svg" viewBox="0 0 36 36" aria-hidden="true">
+            <defs>
+              <line id="ct-minor" x1="18" y1="1.5" x2="18" y2="4"/>
+              <line id="ct-major" x1="18" y1="1.5" x2="18" y2="6.5"/>
+            </defs>
+
+            <!-- 20 минорных рисок через 15°, кроме кардиналов 0/90/180/270 -->
+            <g stroke="var(--text-muted)" stroke-width="0.7" stroke-linecap="round">
+              <use href="#ct-minor" transform="rotate(15  18 18)"/>
+              <use href="#ct-minor" transform="rotate(30  18 18)"/>
+              <use href="#ct-minor" transform="rotate(45  18 18)"/>
+              <use href="#ct-minor" transform="rotate(60  18 18)"/>
+              <use href="#ct-minor" transform="rotate(75  18 18)"/>
+              <use href="#ct-minor" transform="rotate(105 18 18)"/>
+              <use href="#ct-minor" transform="rotate(120 18 18)"/>
+              <use href="#ct-minor" transform="rotate(135 18 18)"/>
+              <use href="#ct-minor" transform="rotate(150 18 18)"/>
+              <use href="#ct-minor" transform="rotate(165 18 18)"/>
+              <use href="#ct-minor" transform="rotate(195 18 18)"/>
+              <use href="#ct-minor" transform="rotate(210 18 18)"/>
+              <use href="#ct-minor" transform="rotate(225 18 18)"/>
+              <use href="#ct-minor" transform="rotate(240 18 18)"/>
+              <use href="#ct-minor" transform="rotate(255 18 18)"/>
+              <use href="#ct-minor" transform="rotate(285 18 18)"/>
+              <use href="#ct-minor" transform="rotate(300 18 18)"/>
+              <use href="#ct-minor" transform="rotate(315 18 18)"/>
+              <use href="#ct-minor" transform="rotate(330 18 18)"/>
+              <use href="#ct-minor" transform="rotate(345 18 18)"/>
+            </g>
+
+            <!-- Север — акцентом -->
+            <g stroke="var(--service-info)" stroke-width="0.8" stroke-linecap="round">
+              <use href="#ct-major" transform="rotate(0 18 18)"/>
+            </g>
+
+            <!-- E / S / W — обычные кардиналы -->
+            <g stroke="var(--text)" stroke-width="0.8" stroke-linecap="round">
+              <use href="#ct-major" transform="rotate(90  18 18)"/>
+              <use href="#ct-major" transform="rotate(180 18 18)"/>
+              <use href="#ct-major" transform="rotate(270 18 18)"/>
+            </g>
+
+            <!-- Стрелка: Delta-style с V-выемкой. Вращается из JS -->
+            <g class="compass-arrow" id="compass-arrow">
+              <polygon points="18,7.5 13.5,28 18,23.5 22.5,28" fill="var(--text)"/>
+            </g>
+          </svg>
+        </div>
+        <span class="pair"><span class="label">HDG</span><span class="value" id="hdg">---</span>&deg;</span>
+        <span class="filler"></span>
+        <span class="pair"><span class="label">IAS</span><span class="value" id="ias">---</span><span class="postfix">kt</span></span>
+        <span class="pair"><span class="label">GS</span><span class="value" id="gs">---</span><span class="postfix">kt</span></span>
+        <span class="filler"></span>
+        <span class="pair"><span class="label">VS</span><span class="value" id="vs">---</span><span class="postfix">fpm</span></span>
+        <span class="pair"><span class="label">ALT</span><span class="value" id="alt">---</span><span class="postfix">ft</span></span>
+      </div>
+
+      <div class="wing right">
+        <span class="pair"><span class="label">DIST</span><span class="value" id="dist">---</span><span class="postfix">nm</span></span>
+        <span class="filler"></span>
+        <span class="pair"><span class="label">ACFT</span><span class="value strong" id="aircraft">---</span></span>
+        <span class="filler muted"></span>
+        <span class="pair"><span class="label">CS</span><span class="value strong" id="callsign">---</span></span>
+        <span class="filler muted"></span>
+        <span class="pair"><span class="label">REG</span><span class="value strong" id="reg">---</span></span>
+        <span class="phase-value" id="phase">---</span>
+        <span class="deco"></span>
+        <div class="message" id="message"></div>
+      </div>
+
+      <div class="center-plate">
+        <span class="departure"><span class="label">DEP</span><span class="plate-value" id="origin">----</span></span>
+        <span class="plate-arrow">✈</span>
+        <span class="arrival"><span class="plate-value" id="destination">----</span><span class="label">ARR</span></span>
+      </div>
+    </div>
+
+    <div class="progress">
+      <div class="progress-fill" id="progress-fill"></div>
+    </div>
+
+  </div>
+
+  <!-- <div class="message" id="message">DEPARTURE</div> -->
+
+  <!-- OVERLAY FLESH AND BONES -->
+  <script src="/bin/shared/ws-client.js"></script>
+  <script src="./script.js"></script>
+</body>
+</html>

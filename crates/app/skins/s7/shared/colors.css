@@ -1,0 +1,46 @@
+/*************************
+    SKIN COLOR PALETTE
+ ************************/
+
+/* ── Skin Fonts ── */
+@import url('https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,slnt,wdth,wght,ROND@1..144,-10..0,25..151,1..1000,0..100&family=M+PLUS+1+Code:wght@100..700&family=M+PLUS+1p&family=M+PLUS+Rounded+1c&display=swap');
+
+:root {
+  /* Core Colors */
+  --primary: #000000;
+  --secondary: #333333;
+  --accent: #666666;
+
+  /* Main Colors */
+  --bg: #ffffff;
+  --panel: #f0f0f0;
+  --text: #000000;
+  --text-muted: #666666;
+  --border: #cccccc;
+
+  /* Effects */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 16px;
+
+  /* Fonts (before import @import) */
+  --font-main: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Consolas', 'Monaco', monospace;
+}
+
+/* S7 - SIBERIA / ROOT STYLE OVERWRITE */
+:root {
+  --primary: #BED600;      /* lime (на белом даст контраст через вес) */
+  --secondary: #4D4E53;    /* graphite */
+  --accent: #BED600;       /* lime accent */
+  --bg: #F0F0F0;           /* light */
+  --panel: #FFFFFF;
+  --text: #1A1A1A;
+  --text-muted: #666666;
+  --border: #D0D0D0;
+
+  --font-main: "M PLUS Rounded 1c", sans-serif;
+  --font-mono: "M PLUS 1 Code", monospace;
+  --font-sans: "Google Sans Flex", sans-serif;
+  --font-display: "M PLUS 1p", sans-serif;
+}
