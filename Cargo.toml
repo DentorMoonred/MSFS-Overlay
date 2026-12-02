@@ -1,0 +1,11 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/app",
+    "crates/config",
+    "crates/core",
+    "crates/server",
+    "crates/source-simbrief",
+    "crates/source-simconnect",
+    "crates/template-registry",
+]

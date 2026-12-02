@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1080 1080">
+  <defs>
+    <style>
+      .tab-icon{fill:none;stroke:currentColor;stroke-width:16;stroke-linecap:round;stroke-linejoin:round}
+    </style>
+  </defs>
+  <title>banners</title>
+  <g id="Layer_1" data-name="Layer 1">
+    <path d="M175.925 836.358 L327.396 813.977" class="tab-icon"/>
+    <path d="M263.33 795.998 L318.908 787.786" class="tab-icon"/>
+    <path d="M242.542 853.048 L332.061 839.821" class="tab-icon"/>
+    <g>
+      <path d="M254.998 334.111 L624.636 276.903 L706.888 808.359 L337.25 865.567 Z" class="tab-icon"/>
+      <path d="M422.697 713.46 L579.457 689.198" class="tab-icon"/>
+      <path d="M428.999 754.177 L585.759 729.916" class="tab-icon"/>
+      <path d="M491.093 786.737 L536.413 779.722" class="tab-icon"/>
+      <path d="M343.033 404.705 L562.06 370.807" class="tab-icon"/>
+      <path d="M382.648 556.382 C374.634 504.605 410.112 456.135 461.889 448.122 C513.666 440.109 562.136 475.586 570.149 527.363 C578.163 579.14 542.685 627.61 490.908 635.624 C439.131 643.637 390.661 608.16 382.648 556.382 Z" class="tab-icon"/>
+    </g>
+    <path d="M410.239 538.468 L486.019 583.284 L536.413 516.381" class="tab-icon"/>
+    <path d="M654.149 288.547 L683.619 183.871 C686.997 171.87 699.465 164.88 711.466 168.259 L756.764 181.012 L751.812 198.604 L843.07 224.297 L848.023 206.704 L887.612 217.85 C899.613 221.228 906.603 233.696 903.224 245.697 L721.533 891.055 C718.155 903.056 705.687 910.046 693.686 906.668 L517.54 857.076" class="tab-icon"/>
+    <path d="M860.968 380.16 L667.992 325.83" class="tab-icon"/>
+    <path d="M720.339 301.295 L741.354 226.65" class="tab-icon"/>
+    <path d="M736.931 685.328 L813.517 413.298" class="tab-icon"/>
+  </g>
+</svg>

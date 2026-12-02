@@ -1,0 +1,56 @@
+/* SIMPLEICONS LIBRARY ICONS */
+@import url("https://cdn.jsdelivr.net/npm/simple-icons-font@v16/font/simple-icons.min.css");
+
+/* GOOGLE FONTS */
+@import url('https://fonts.googleapis.com/css2?family=B612:ital,wght@0,400;0,700;1,400;1,700&family=Doto:wght,ROND@100..900,94&family=Google+Sans+Flex:opsz,slnt,wdth,wght,ROND@1..144,-10..0,25..151,1..1000,0..100&family=Montserrat:ital,wght@0,100..900;1,100..900&family=Oswald:wght@200..700&family=Space+Mono:ital,wght@0,400;0,700;1,400;1,700&display=swap');
+
+/* BASIC THEME VARIABLES */
+:root {
+  /* Fonts */
+  --font-main: 'Google Sans Flex', system-ui, sans-serif;
+  --font-mono: 'Space Mono', 'Consolas', monospace;
+  --font-display: 'Montserrat', system-ui, sans-serif;
+  --font-airplane: 'B612', sans-serif;
+  --font-narrow: 'Oswald', monospace;
+  --font-dotted: 'Doto', monospace;
+  /* Text Colors */
+  --text-primary: rgba(255, 255, 255, 0.95);
+  --text-secondary: rgba(255, 255, 255, 0.8);
+  --text-muted: rgba(255, 255, 255, 0.45);
+  /* Colors */
+  --primary-rgba: rgba(10, 12, 18, 0.9);
+  --primary-hover-rgba: rgba(10, 12, 18, 0.5);
+  --primary-faint-rgba: rgba(10, 12, 18, 0.25);
+  --secondary-rgba: rgba(245, 185, 75, 0.9);
+  --secondary-hover-rgba: rgba(255, 205, 105, 0.5);
+  --secondary-faint-rgba: rgba(255, 205, 105, 0.25);
+  /* Additional Colors */
+  --gold: rgb(245, 185, 75);
+  --gold-dim: rgba(245, 185, 75, 0.45);
+  --gold-faint: rgba(245, 185, 75, 0.2);
+  --pale-dim: rgba(41, 27, 10, 0.75);
+  --dark-dim: rgba(0, 11, 30, 0.75);
+  /* Service colors */
+  --service-info: rgba(30, 115, 225, 0.75);
+  --service-warning: rgba(245, 185, 75, 0.75);
+  --service-error: rgba(245, 75, 75, 0.75);
+  /* Other variables */
+  --gap: 16px;
+  --radius: 16px;
+  --radius-sm: 6px;
+  --shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+}
+/* BOX SIZING RESET */
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+/* BASIC THEME STYLES */
+body {
+  font-family: var(--font-main);
+  color: var(--text-primary);
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}

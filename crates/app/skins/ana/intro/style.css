@@ -1,0 +1,36 @@
+/*************************
+       OVERLAY CSS
+ ************************/
+
+/* Screeen Layer */
+.screen {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg);
+  overflow: hidden;
+}
+/* Background Layer */
+.bg {
+  position: absolute;
+  inset: 0;
+  background-image: url("bg.png");
+  background-size: cover;
+  background-position: center;
+  background-color: var(--bg);
+  opacity: 1;
+  z-index: 0;
+}
+/* Title */
+.title {
+  position: relative;
+  z-index: 1;
+  font-size: 96px;
+  font-weight: 300;
+  letter-spacing: 0.2em;
+  color: var(--primary);
+  text-align: center;
+}

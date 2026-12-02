@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8">
+		<!-- Google API -->
+        <link rel="stylesheet" href="https://googleapis.com">
+		<!-- Essencials -->
+		<link rel="stylesheet" href="../shared/theme.css">
+		<link rel="stylesheet" href="./style.css">
+
+        <!-- Import element definition and auto-register -->
+        <script type="module" src="https://cdn.jsdelivr.net/npm/zero-md@3?register"></script>
+    </head>
+    <body>
+        <div class="stage">
+            <div class="pulse"></div>
+            <h1 class="title">FLIGHT INTERMISSION</h1>
+            <div class="subtitle">
+                <p>The aircraft is currently at cruising altitude. We are taking a brief pause and will return to the flight deck shortly.</p>
+            </div>
+
+            <div class="welcome-board">
+                <!-- FLIGHT DATA CONTAINER -->
+                <div class="board-header">
+                    <div class="card-container">
+                        <span class="card-item" id="flap-o1">-</span>
+                        <span class="card-item" id="flap-o2">-</span>
+                        <span class="card-item" id="flap-o3">-</span>
+                        <span class="card-item" id="flap-o4">-</span>
+                        <span class="card-item flap-sep">-</span>
+                        <span class="card-item" id="flap-d1">-</span>
+                        <span class="card-item" id="flap-d2">-</span>
+                        <span class="card-item" id="flap-d3">-</span>
+                        <span class="card-item" id="flap-d4">-</span>
+                    </div>
+                </div>
+            </div>
+            <!-- FUTURE FLIGHTS -->
+            <div id="flight-rotation-list" class="rotation-container"></div>
+        </div>
+
+        <!-- LIVE ICON -->
+        <div class="live-icon">
+            <span class="live-text">LIVE</span>
+            <span class="heartbeat"></span>
+        </div>
+        <!-- BOARD FOOTER -->
+        <div class="board-footer">
+            <div class="footer-links">
+                <!-- OVERLAY INFO -->
+                <div class="instagram si si-instagram"></div>
+                <div class="vkontake si si-vk"></div>
+                <div class="youtube si si-youtube"></div>
+                <div class="facebook si si-facebook"></div>
+                <div class="twitch si si-twitch"></div>
+                <div class="patreon si si-patreon"></div>
+                <div class="discord si si-discord"></div>
+                <div class="tiktok si si-tiktok"></div>
+                <div class="x-twitter si si-x"></div>
+            </div>
+            <!-- VERSION INFO -->
+            <div class="board-info">
+                <span class="board-info-label">Version:</span>
+                <span class="board-info-value">0.1</span>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- Basics -->
+<script src="/bin/shared/ws-client.js"></script>
+<script src="routes-database.js"></script>
+<script src="active-rotation.js"></script>
+<script src="./script.js"></script>
+<script src="./rotation-controller.js"></script>
+
+<!-- Processing -->
+<script>
+    function initRotationOverlay() {
+        // Безопасно собираем данные из всех глобальных баз
+        const db = window.ROUTES_DB || {};
+        const airlinesDb = window.AIRLINES_DB || {};
+        const rotation = window.TODAY_ROTATION || [];
+        const container = document.getElementById('flight-rotation-list');
+
+        if (!container) 
+            return;
+        
+        container.innerHTML = rotation
+            .map(item => {
+                const routeData = db[item.key];
+                if (!routeData) 
+                    return '';
+                
+                // Достаем данные компании из справочника по ключу (например, routeData.airline
+                // это "s7")
+                const airlineKey = routeData.airline;
+                const airlineData = airlinesDb[airlineKey] || {
+                    name: airlineKey,
+                    iconClass: ''
+                };
+
+                return `
+          <div class="flight-card ${item.status}">
+            <!-- Апскрипт с иконкой и брендом -->
+            <div class="flight-meta-top">
+              <span class="airline-info">
+                <i class="${airlineData.iconClass}"></i>
+                <span class="f-airline">${airlineData.name}</span>
+              </span>
+              <span class="f-flight">${routeData.flight}</span>
+              <span class="f-std">STD ${item.std}</span>
+            </div>
+
+            <!-- Главный доминантный блок: Маршрут -->
+            <div class="flight-route-main">
+              <span class="f-dep">${routeData.origin.icao}</span>
+              <span class="separator">➔</span>
+              <span class="f-arr">${routeData.destination.icao}</span>
+            </div>
+
+            <!-- Даунскрипт -->
+            <div class="flight-meta-bottom">
+              <span class="f-acft">${routeData.aircraft}</span>
+              <span class="f-cities">${routeData.origin.city} — ${routeData.destination.city}</span>
+              <span class="f-eet">EET ${routeData.eet}</span>
+            </div>
+          </div>
+        `;
+            })
+            .join('');
+    }
+
+    document.addEventListener('DOMContentLoaded', initRotationOverlay);
+</script>
+</body>
+</html>
