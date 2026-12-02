@@ -37,7 +37,7 @@ The backend and local server are organized as a Rust workspace:
 ### Build Commands
 ```bash
 # Clone the repository
-git clone https://github.com
+git clone https://github.com/DentorMoonred/MSFS-Overlay.git
 cd MSFS-Overlay
 
 # Build the release installer (.exe / .msi)
