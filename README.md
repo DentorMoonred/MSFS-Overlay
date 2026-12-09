@@ -15,6 +15,7 @@ A lightweight, customizable streaming overlay suite for **Microsoft Flight Simul
 2. Run the installer and open **MSFS Overlay**.
 3. Configure your **SimBrief Username/Pilot ID** and preferred overlay settings in the app.
 4. In **OBS Studio**, add a new **Browser Source** (`+` -> *Browser*), paste the overlay URL provided by the app, and set the resolution to match your canvas (e.g., `1920x1080` or `2560x1080`).
+5. All settings saves in `%APPDATA%\msfs-overlay\` filder
 
 ## Project Structure
 
