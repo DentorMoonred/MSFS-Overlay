@@ -1,0 +1,9 @@
+[package]
+name = "source-youtube"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+brainrot = "0.3.0"
+overlay-core = { path = "../core" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }

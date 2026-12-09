@@ -17,7 +17,7 @@ struct AppState {
     active_tx: watch::Sender<HashMap<String, String>>,
 }
 
-// ── Пути ────────────────────────────────────────────────────
+/// PATHS
 
 fn install_dir() -> PathBuf {
     std::env::current_exe()
@@ -26,19 +26,14 @@ fn install_dir() -> PathBuf {
         .unwrap_or_else(|| std::env::current_dir().unwrap_or_default())
 }
 
-/// Корень приложения.
-/// - dev (debug): cwd, если в нём есть bin/ и Cargo.toml; иначе cwd/crates/app
-/// - prod (release): папка рядом с exe
 fn app_root() -> PathBuf {
     if cfg!(debug_assertions) {
         let cwd = std::env::current_dir().unwrap_or_default();
 
-        // cargo tauri dev запускает процесс из crates/app
         if cwd.join("Cargo.toml").exists() && cwd.join("bin").exists() {
             return cwd;
         }
 
-        // cargo run из корня workspace
         let candidate = cwd.join("crates").join("app");
         if candidate.join("Cargo.toml").exists() {
             return candidate;
@@ -62,7 +57,7 @@ fn resolve_locales_dir() -> PathBuf {
     app_root().join("locales")
 }
 
-// ── Миграция настроек ──────────────────────────────────────
+/// SETTING MIGRATION
 
 fn apply_defaults_for_skin(
     settings: &mut Settings,
@@ -72,14 +67,12 @@ fn apply_defaults_for_skin(
     settings.skin = Some(skin.id.clone());
     settings.active.clear();
 
-    // Сначала kinds из выбранного скина
     for kind in &skin.kinds {
         if let Some(v) = kind.variants.first() {
             settings.active.insert(kind.kind.clone(), v.path.clone());
         }
     }
 
-    // Затем недостающие kinds из остальных скинов (merge, не overwrite)
     for other in all_skins {
         if other.id == skin.id {
             continue;
@@ -95,11 +88,6 @@ fn apply_defaults_for_skin(
     }
 }
 
-/// Миграция settings.json:
-/// - если skin не задан — выбрать первый встроенный и заполнить active
-/// - если skin задан, но не найден — то же
-/// - если skin задан и найден — добить недостающие kinds его вариантами
-/// Возвращает true, если settings изменились (нужно сохранить).
 fn migrate_settings(settings: &mut Settings, skins: &[template_registry::SkinInfo]) -> bool {
     if skins.is_empty() {
         return false;
@@ -141,7 +129,7 @@ fn migrate_settings(settings: &mut Settings, skins: &[template_registry::SkinInf
     changed
 }
 
-// ── Tauri-команды ───────────────────────────────────────────
+/// TAURI COMMANDS
 
 #[tauri::command]
 fn get_settings(state: State<'_, AppState>) -> Settings {
@@ -169,7 +157,6 @@ fn get_skins() -> Vec<template_registry::SkinInfo> {
     template_registry::scan_skins(&bin_skins, &user_skins)
 }
 
-/// Оставлено для backward compat UI.
 #[tauri::command]
 fn get_templates() -> Vec<template_registry::TemplateInfo> {
     let bin = resolve_bin_dir();
@@ -214,7 +201,7 @@ fn get_active_url(kind: String) -> String {
     format!("http://127.0.0.1:{SERVER_PORT}/active/{kind}")
 }
 
-// ── main ────────────────────────────────────────────────────
+/// MAIN
 
 fn main() {
     let mut settings = overlay_config::load();
@@ -223,7 +210,6 @@ fn main() {
     let user_skins_dir = resolve_user_skins_dir();
     let bin_skins_dir = bin_dir.join("skins");
 
-    // Скан скинов + миграция настроек
     let skins = template_registry::scan_skins(&bin_skins_dir, &user_skins_dir);
     if skins.is_empty() {
         eprintln!(
@@ -249,13 +235,21 @@ fn main() {
     let (pilot_id_tx, pilot_id_rx) =
         watch::channel::<Option<String>>(settings.simbrief.pilot_id.clone());
     let (active_tx, active_rx) = watch::channel(settings.active.clone());
+    // Хранит последний известный план, чтобы отдавать его новым WS-клиентам
+    let (last_plan_tx, last_plan_rx) = watch::channel::<Option<FlightPlanInfo>>(None);
 
     // 1. SimConnect
     source_simconnect::spawn_simconnect(tx.clone());
 
+    // 1.5. YouTube chat
+    let yt_video = "TT7Tql0ANCg".to_string();
+    let yt_tx = tx.clone();
+    source_youtube::spawn_youtube_chat(yt_tx, yt_video);
+
     // 2. SimBrief
     {
         let sb_tx = tx.clone();
+        let sb_plan_tx = last_plan_tx.clone();
         let mut rx = pilot_id_rx.clone();
         let interval_min = settings.simbrief.refresh_interval_min.max(1);
         std::thread::spawn(move || {
@@ -274,6 +268,7 @@ fn main() {
                                     plan.destination_icao.as_deref().unwrap_or("?"),
                                     plan.callsign.as_deref().unwrap_or("—"),
                                 );
+                                let _ = sb_plan_tx.send(Some(plan.clone()));
                                 let _ = sb_tx.send(OverlayMessage::FlightPlan(plan));
                                 tokio::select! {
                                     _ = rx.changed() => {},
@@ -304,11 +299,20 @@ fn main() {
         println!("[Server] skins:     {}", user.display());
         let srv_tx = tx.clone();
         let srv_active = active_rx.clone();
+        let srv_last_plan = last_plan_rx.clone();
         std::thread::spawn(move || {
             let rt = tokio::runtime::Runtime::new().unwrap();
             rt.block_on(async move {
                 let addr = SocketAddr::from(([127, 0, 0, 1], SERVER_PORT));
-                if let Err(e) = overlay_server::run_server(addr, bin, user, srv_tx, srv_active).await
+                if let Err(e) = overlay_server::run_server(
+                    addr,
+                    bin,
+                    user,
+                    srv_tx,
+                    srv_active,
+                    srv_last_plan,
+                )
+                .await
                 {
                     eprintln!("[Server] FATAL: {e}");
                 }

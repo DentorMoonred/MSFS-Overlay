@@ -185,9 +185,12 @@ function haversineNm(lat1, lon1, lat2, lon2) {
   return 2 * R * Math.asin(Math.sqrt(a));
 }
 
-// Возвращает { total, remain } или null.
-// Приоритет: GPS SimVar + distance_nm из SimBrief.
-// Fallback: haversine(origin→dest) и haversine(current→dest) — оба в одной метрике.
+function isValidCoord(lat, lon) {
+  return Number.isFinite(lat) && Number.isFinite(lon)
+    && Math.abs(lat) <= 90 && Math.abs(lon) <= 180
+    && Math.abs(lat) > 1e-3 && Math.abs(lon) > 1e-3;
+}
+
 function getRouteProgress(d, p) {
   // 1. GPS DISTANCE REMAINING из сима (если работает)
   if (d.gps_distance_remaining_nm != null && p.distance_nm) {

@@ -7,7 +7,7 @@ use axum::{
     routing::get,
     Router,
 };
-use overlay_core::OverlayMessage;
+use overlay_core::{FlightPlanInfo, OverlayMessage};
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -21,6 +21,7 @@ use tower_http::set_header::SetResponseHeaderLayer;
 struct ServerState {
     tx: broadcast::Sender<OverlayMessage>,
     active_rx: watch::Receiver<HashMap<String, String>>,
+    last_plan_rx: watch::Receiver<Option<FlightPlanInfo>>,
 }
 
 pub async fn run_server(
@@ -29,8 +30,9 @@ pub async fn run_server(
     user_skins_dir: PathBuf,
     tx: broadcast::Sender<OverlayMessage>,
     active_rx: watch::Receiver<HashMap<String, String>>,
+    last_plan_rx: watch::Receiver<Option<FlightPlanInfo>>,
 ) -> Result<(), String> {
-    let state = ServerState { tx, active_rx };
+    let state = ServerState { tx, active_rx, last_plan_rx };
 
     let app = Router::new()
         .route("/ws", get(ws_handler))
@@ -68,11 +70,28 @@ async fn ws_handler(
     ws: WebSocketUpgrade,
     State(state): State<ServerState>,
 ) -> impl IntoResponse {
-    ws.on_upgrade(move |socket| handle_socket(socket, state.tx))
+    ws.on_upgrade(move |socket| handle_socket(socket, state.tx, state.last_plan_rx))
 }
 
-async fn handle_socket(mut socket: WebSocket, tx: broadcast::Sender<OverlayMessage>) {
+async fn handle_socket(
+    mut socket: WebSocket,
+    tx: broadcast::Sender<OverlayMessage>,
+    last_plan_rx: watch::Receiver<Option<FlightPlanInfo>>,
+) {
     println!("[WS] Подключён клиент");
+
+    // Сначала клонируем и отпускаем borrow — иначе Ref не Send через await
+    let initial_plan = last_plan_rx.borrow().clone();
+
+    if let Some(plan) = initial_plan {
+        if let Ok(json) = serde_json::to_string(&OverlayMessage::FlightPlan(plan)) {
+            if socket.send(Message::Text(json)).await.is_err() {
+                println!("[WS] Клиент отключён");
+                return;
+            }
+        }
+    }
+
     let mut rx = tx.subscribe();
     loop {
         tokio::select! {

@@ -7,5 +7,6 @@ members = [
     "crates/server",
     "crates/source-simbrief",
     "crates/source-simconnect",
+    "crates/source-youtube",
     "crates/template-registry",
 ]

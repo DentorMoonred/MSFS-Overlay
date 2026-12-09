@@ -17,3 +17,4 @@ source-simbrief = { path = "../source-simbrief" }
 overlay-server = { path = "../server" }
 overlay-config = { path = "../config" }
 template-registry = { path = "../template-registry" }
+source-youtube = { path = "../source-youtube" }

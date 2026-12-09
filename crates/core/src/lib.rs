@@ -39,12 +39,23 @@ pub struct FlightPlanInfo {
     pub destination_lon: Option<f64>,
 }
 
+/// Chat Message from YouTube Live Chat
+#[derive(Debug, Clone, Serialize, Default)]
+pub struct ChatMessage {
+    pub author: String,
+    pub text: String,
+    pub is_superchat: bool,
+    pub amount: Option<String>, // текст суммы, если это суперчат
+    pub is_member: bool,
+}
+
 /// Message plan for overlay from WebSocket
 #[derive(Debug, Clone, Serialize)]
 #[serde(tag = "type", content = "payload")]
 pub enum OverlayMessage {
     FlightData(FlightData),
     FlightPlan(FlightPlanInfo),
+    Chat(ChatMessage),
     Status(StatusMessage),
 }
 /// Satus message for overlay from WebSocket
