@@ -229,7 +229,15 @@
 
 				<label for="refresh-min" data-i18n="config.refresh_min">Refresh every (minutes)</label>
 				<input type="number" id="refresh-min" value="10" min="1" max="120" style="width: 100%; padding: 8px 10px; background: #232329; border: 1px solid #33333d; color: #e8e8e8; border-radius: 4px; margin-bottom: 14px; font-family: inherit;">
-
+					<h3>YouTube Chat</h3>
+					<label style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+						<input type="checkbox" id="yt-enabled">
+						<span>Enable chat</span>
+					</label>
+					<label for="yt-channel">Video ID, channel handle, or URL</label>
+					<div class="config-row">
+						<input type="text" id="yt-channel" placeholder="FzY7_yC8Eys or @channel">
+					</div>
 					<h3 data-i18n="config.lang_title">Interface Language</h3>
 					<select id="lang" style="width: 100%; padding: 8px 10px; background: #232329; border: 1px solid #33333d; color: #e8e8e8; border-radius: 4px; margin-bottom: 14px; font-family: inherit;">
 						<option value="en">English</option>
@@ -353,8 +361,13 @@
 			initSkinBar(settings);
 
 			if (settings.simbrief.pilot_id) $('#pilot-id').value = settings.simbrief.pilot_id;
-			$('#refresh-min').value = settings.simbrief.refresh_interval_min;
-			}
+                $('#refresh-min').value = settings.simbrief.refresh_interval_min;
+
+                if (settings.youtube) {
+                    document.getElementById('yt-enabled').checked = settings.youtube.enabled;
+                    document.getElementById('yt-channel').value = settings.youtube.channel || '';
+                }
+            }
 
 			// ─── Skin bar ───────────────────────────────────
 			let skinBarBound = false;
@@ -504,6 +517,10 @@
 			settings.simbrief.pilot_id = $('#pilot-id').value.trim() || null;
 			settings.simbrief.refresh_interval_min = parseInt($('#refresh-min').value) || 10;
 			settings.language = $('#lang').value;
+			settings.youtube = settings.youtube || {};
+			settings.youtube.enabled = document.getElementById('yt-enabled').checked;
+			settings.youtube.channel = document.getElementById('yt-channel').value.trim() || null;
+
 			await invoke('save_settings', {settings});
 
 			// Мгновенно применяем новый язык

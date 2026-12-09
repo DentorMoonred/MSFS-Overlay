@@ -1,127 +1,74 @@
-* {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-}
-body {
-    background: url("bg.png") no-repeat center center fixed;
-    background-size: cover;
-    background-position: center;
-    width: 100vw;
-    height: 100vh;
-}
-.stage {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    background: rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(12px);
-    width: 100vw;
-    height: 100vh;
-}
-.title {
-    font-family: 'Montserrat', sans-serif;
-    font-size: 64px;
-    line-height: 1;
-    color: rgba(245, 185, 75, 0.75); 
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    text-transform: uppercase;
-    font-optical-sizing: auto;
-    font-weight: 250;
-    font-style: normal;
-    padding-bottom: .25em;
-    border-bottom: 2px solid rgba(245, 185, 75, 0.75);
-    letter-spacing: .2em;
-}
-.subtitle {
-    font-family: 'Montserrat', sans-serif;
-    font-size: 18px;
-    line-height: 1;
-    color: rgba(245, 185, 75, 0.75); 
-    text-transform: uppercase;
-    font-weight: 500;
-    font-style: normal;
-    padding: 1em;
-    letter-spacing: .4em;
-    word-spacing: .75em;
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  margin: 0;
+  background: transparent;
+  font-family: var(--font-main);
 }
 
-.overlay-ring-flap {
-    --tw-ring-color: #09090B;
-    --tw-ring-shadow: 0 0 0 1px var(--tw-ring-color, transparent);
-    --tw-inset-shadow: 0 0 #0000;
-    --tw-inset-ring-shadow: 0 0 #0000;
-    --tw-ring-offset-shadow: 0 0 #0000;
-    --tw-shadow: inset 0 -6px 16px rgba(255, 255, 255, 0.06);
-    box-shadow: var(--tw-ring-shadow), var(--tw-shadow);
+.donations {
+  position: fixed;
+  top: 100px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 600px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
 }
-.card-container {
-    display: grid;
-    gap: 1px;
-    grid-template-columns: repeat(9, 32px);
-    width: auto;
-    position: relative;
-    top: 20px;
+
+.donation {
+  width: 100%;
+  padding: 14px 20px;
+  background: var(--secondary);
+  color: var(--bg);
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  animation: drop-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
-.card-item {
-    background-color: #1E1E1E;
-    background: linear-gradient(180deg,rgb(40, 40, 40) 0%, rgb(20, 20, 20) 48%, rgb(0, 0, 0) 50%, rgb(35, 35, 35) 52%, rgb(20, 20, 20) 100%);
-    border-radius: 5px;
-    padding: 0;
-    height: 42px;
-    border: 1px solid rgba(0, 0, 0, 0.5);
-    box-shadow: 0 0 4px -2px rgba(255, 255, 255, 0.5);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: rgba(245, 185, 75, 0.75); 
-    font-family: "Ubuntu", sans-serif;
-    font-variant-numeric: tabular-nums;
-    font-weight: 400;
-    text-transform: uppercase;
-    font-size: 24px;
-    transition: transform 0.2s, opacity 0.2s;
-}
-.card-item.flap-sep {
-    opacity: 0.5;
-}
-.card-item.flipping {
-  transform: rotateX(90deg);
+
+.donation.fading {
   opacity: 0;
+  transition: opacity 0.6s ease-out;
 }
 
-.logo {
-    position: relative;
-    top: 36px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    /* mix-blend-mode: overlay; */
-    /* filter: grayscale(100%); */
-}
-.logo img {
-    height: 180px;
-    width: auto;
-    /* mix-blend-mode: hard-light; */
+.donation-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
 }
 
-.board-footer {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
+.donation-amount {
+  background: var(--bg);
+  color: var(--secondary);
+  padding: 2px 10px;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 800;
 }
-.board-info {
-    font-family: "Libre Barcode 128 Text", system-ui;
-    font-size: 32px;
-    line-height: 1;
-    color: rgba(0, 0, 0, 0.5); 
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: .25em;
-    gap: 8px;
+
+.donation-author {
+  font-size: 15px;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.donation-text {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--bg);
+  opacity: 0.9;
+}
+
+@keyframes drop-in {
+  from { transform: translateY(-30px); opacity: 0; }
+  to   { transform: translateY(0);     opacity: 1; }
 }

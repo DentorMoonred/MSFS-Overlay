@@ -1,127 +1,77 @@
-* {
-    box-sizing: border-box;
-    margin: 0;
-    padding: 0;
-}
-body {
-    background: url("bg.png") no-repeat center center fixed;
-    background-size: cover;
-    background-position: center;
-    width: 100vw;
-    height: 100vh;
-}
-.stage {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    background: rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(12px);
-    width: 100vw;
-    height: 100vh;
-}
-.title {
-    font-family: 'Montserrat', sans-serif;
-    font-size: 64px;
-    line-height: 1;
-    color: rgba(245, 185, 75, 0.75); 
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    text-transform: uppercase;
-    font-optical-sizing: auto;
-    font-weight: 250;
-    font-style: normal;
-    padding-bottom: .25em;
-    border-bottom: 2px solid rgba(245, 185, 75, 0.75);
-    letter-spacing: .2em;
-}
-.subtitle {
-    font-family: 'Montserrat', sans-serif;
-    font-size: 18px;
-    line-height: 1;
-    color: rgba(245, 185, 75, 0.75); 
-    text-transform: uppercase;
-    font-weight: 500;
-    font-style: normal;
-    padding: 1em;
-    letter-spacing: .4em;
-    word-spacing: .75em;
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  margin: 0;
+  background: transparent;
+  font-family: var(--font-main);
+  color: var(--text);
+  font-variant-ligatures: common-ligatures discretionary-ligatures historical-ligatures contextual;
+  font-feature-settings: "liga" 1, "dlig" 1, "hlig" 1, "clig" 1, "calt" 1;
+  text-shadow:
+    0 1px 1px rgba(20 18 15 / .35),
+    0 -1px 1px rgba(235, 235, 255, 0.25),
+    0 0 10px rgba(20 18 15 / .2);
 }
 
-.overlay-ring-flap {
-    --tw-ring-color: #09090B;
-    --tw-ring-shadow: 0 0 0 1px var(--tw-ring-color, transparent);
-    --tw-inset-shadow: 0 0 #0000;
-    --tw-inset-ring-shadow: 0 0 #0000;
-    --tw-ring-offset-shadow: 0 0 #0000;
-    --tw-shadow: inset 0 -6px 16px rgba(255, 255, 255, 0.06);
-    box-shadow: var(--tw-ring-shadow), var(--tw-shadow);
-}
-.card-container {
-    display: grid;
-    gap: 1px;
-    grid-template-columns: repeat(9, 32px);
-    width: auto;
-    position: relative;
-    top: 20px;
-}
-.card-item {
-    background-color: #1E1E1E;
-    background: linear-gradient(180deg,rgb(40, 40, 40) 0%, rgb(20, 20, 20) 48%, rgb(0, 0, 0) 50%, rgb(35, 35, 35) 52%, rgb(20, 20, 20) 100%);
-    border-radius: 5px;
-    padding: 0;
-    height: 42px;
-    border: 1px solid rgba(0, 0, 0, 0.5);
-    box-shadow: 0 0 4px -2px rgba(255, 255, 255, 0.5);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: rgba(245, 185, 75, 0.75); 
-    font-family: "Ubuntu", sans-serif;
-    font-variant-numeric: tabular-nums;
-    font-weight: 400;
-    text-transform: uppercase;
-    font-size: 24px;
-    transition: transform 0.2s, opacity 0.2s;
-}
-.card-item.flap-sep {
-    opacity: 0.5;
-}
-.card-item.flipping {
-  transform: rotateX(90deg);
-  opacity: 0;
+.chat {
+  position: fixed;
+  top: 100px;
+  right: 12px;
+  width: 340px;
+  max-height: calc(100vh - 200px);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  border-radius: 22px;
+  overflow: hidden;
+  background: linear-gradient(to left, var(--bg) 0%, var(--panel) 100%);
+  border-bottom: 1px solid var(--text-muted);
 }
 
-.logo {
-    position: relative;
-    top: 36px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    /* mix-blend-mode: overlay; */
-    /* filter: grayscale(100%); */
-}
-.logo img {
-    height: 180px;
-    width: auto;
-    /* mix-blend-mode: hard-light; */
+.chat-msg {
+  padding: 8px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-bottom: 1px solid var(--text-muted);
+  animation: slide-in 0.3s ease-out;
+  transition: opacity 0.6s ease-out;
 }
 
-.board-footer {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
+.chat-msg:last-child {
+  border-bottom: none;
 }
-.board-info {
-    font-family: "Libre Barcode 128 Text", system-ui;
-    font-size: 32px;
-    line-height: 1;
-    color: rgba(0, 0, 0, 0.5); 
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: .25em;
-    gap: 8px;
+
+.chat-msg.fading { opacity: 0.35; }
+
+.chat-author {
+  font-family: var(--font-sans);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  font-variation-settings:
+    "opsz" 10,
+    "slnt" 0,
+    "wdth" 65,
+    "ROND" 0;
+}
+
+.chat-text {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--text);
+  letter-spacing: .02em;
+  word-wrap: break-word;
+}
+
+.chat-msg.member .chat-author { color: var(--secondary); }
+
+@keyframes slide-in {
+  from { transform: translateX(20px); opacity: 0; }
+  to   { transform: translateX(0);    opacity: 1; }
 }

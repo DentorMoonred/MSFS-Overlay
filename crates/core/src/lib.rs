@@ -45,7 +45,7 @@ pub struct ChatMessage {
     pub author: String,
     pub text: String,
     pub is_superchat: bool,
-    pub amount: Option<String>, // текст суммы, если это суперчат
+    pub amount: Option<String>,
     pub is_member: bool,
 }
 

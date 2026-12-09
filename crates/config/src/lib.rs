@@ -12,10 +12,13 @@ pub struct Settings {
     pub active: HashMap<String, String>,
     #[serde(default = "default_language")]
     pub language: String,
-    /// ID активного скина (например, "dentor-default").
-    /// None = первый запуск или старая версия settings.json, мигрируем в main.rs.
+    /// active skin ID (e.g., "dentor-default").
+    /// None = first run or old version of settings.json, will be migrated in main.rs.
     #[serde(default)]
     pub skin: Option<String>,
+    // YouTube settings
+    #[serde(default)]
+    pub youtube: YoutubeSettings,
 }
 
 fn default_language() -> String {
@@ -44,6 +47,24 @@ impl Default for SimBriefSettings {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SimConnectSettings {
     pub update_interval_ms: u32,
+}
+
+/// YouTube settings
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct YoutubeSettings {
+    pub enabled: bool,
+    pub channel: Option<String>,
+    pub auto_detect: bool,
+}
+
+impl Default for YoutubeSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            channel: None,
+            auto_detect: false,
+        }
+    }
 }
 
 impl Default for SimConnectSettings {

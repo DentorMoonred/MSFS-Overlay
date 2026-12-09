@@ -1,19 +1,39 @@
-function setICAO(prefix, code) {
-  const chars = (code || '----').padEnd(4, '-').slice(0, 4).split('');
-  chars.forEach((c, i) => {
-    const el = document.getElementById(`flap-${prefix}${i + 1}`);
-    if (el) el.textContent = c.toUpperCase();
-  });
+const SHOW_MS = 10000;         // донат висит 10 сек
+const FADE_MS = 600;
+const MAX_TEXT_LEN = 300;
+
+const container = document.getElementById('donations');
+
+function escapeHtml(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-console.log('[Intro] script.js загружен, подключаюсь к WS...');
+function addDonation(msg) {
+  if (!msg.is_superchat) return;
+
+  const el = document.createElement('div');
+  el.className = 'donation';
+
+  let text = msg.text || '';
+  if (text.length > MAX_TEXT_LEN) text = text.slice(0, MAX_TEXT_LEN) + '…';
+
+  el.innerHTML = `
+    <div class="donation-header">
+      <span class="donation-amount">${escapeHtml(msg.amount || '?')}</span>
+      <span class="donation-author">${escapeHtml(msg.author || '?')}</span>
+    </div>
+    <div class="donation-text">${escapeHtml(text)}</div>
+  `;
+
+  container.appendChild(el);
+
+  setTimeout(() => {
+    el.classList.add('fading');
+    setTimeout(() => el.remove(), FADE_MS);
+  }, SHOW_MS);
+}
 
 window.overlayWS.connect((msg) => {
-  console.log('[Intro] WS message:', msg.type);
-  if (msg.type === 'FlightPlan') {
-    const p = msg.payload;
-    console.log('[Intro] FlightPlan:', p.origin_icao, '→', p.destination_icao);
-    if (p.origin_icao)      setICAO('o', p.origin_icao);
-    if (p.destination_icao) setICAO('d', p.destination_icao);
-  }
+  if (msg.type === 'Chat') addDonation(msg.payload);
 });

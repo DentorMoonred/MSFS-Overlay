@@ -1,19 +1,40 @@
-function setICAO(prefix, code) {
-  const chars = (code || '----').padEnd(4, '-').slice(0, 4).split('');
-  chars.forEach((c, i) => {
-    const el = document.getElementById(`flap-${prefix}${i + 1}`);
-    if (el) el.textContent = c.toUpperCase();
-  });
+const MAX_MESSAGES = 10;
+const FADE_AFTER_MS = 25000;
+const FADE_DURATION_MS = 500;
+const MAX_TEXT_LEN = 250;
+
+const container = document.getElementById('chat');
+
+function escapeHtml(s) {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 }
 
-console.log('[Intro] script.js загружен, подключаюсь к WS...');
+function addMessage(msg) {
+  // В чат идёт только обычный текст и member, superchat — в баннер донатов
+  if (msg.is_superchat) return;
+
+  const el = document.createElement('div');
+  el.className = 'chat-msg';
+  if (msg.is_member) el.classList.add('member');
+
+  let text = msg.text || '';
+  if (text.length > MAX_TEXT_LEN) text = text.slice(0, MAX_TEXT_LEN) + '…';
+
+  el.innerHTML =
+    `<span class="chat-author">${escapeHtml(msg.author || '?')}</span>` +
+    `<span class="chat-text">${escapeHtml(text)}</span>`;
+
+  container.appendChild(el);
+  while (container.children.length > MAX_MESSAGES) {
+    container.removeChild(container.firstChild);
+  }
+  setTimeout(() => {
+    el.classList.add('fading');
+    setTimeout(() => el.remove(), FADE_DURATION_MS);
+  }, FADE_AFTER_MS);
+}
 
 window.overlayWS.connect((msg) => {
-  console.log('[Intro] WS message:', msg.type);
-  if (msg.type === 'FlightPlan') {
-    const p = msg.payload;
-    console.log('[Intro] FlightPlan:', p.origin_icao, '→', p.destination_icao);
-    if (p.origin_icao)      setICAO('o', p.origin_icao);
-    if (p.destination_icao) setICAO('d', p.destination_icao);
-  }
+  if (msg.type === 'Chat') addMessage(msg.payload);
 });

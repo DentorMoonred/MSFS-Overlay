@@ -1,7 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use overlay_core::{FlightPlanInfo, OverlayMessage};
-use overlay_config::Settings;
+use overlay_config::{Settings, YoutubeSettings};
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -15,6 +15,7 @@ struct AppState {
     settings: Mutex<Settings>,
     pilot_id_tx: watch::Sender<Option<String>>,
     active_tx: watch::Sender<HashMap<String, String>>,
+    youtube_tx: watch::Sender<YoutubeSettings>,
 }
 
 /// PATHS
@@ -141,6 +142,7 @@ async fn save_settings(settings: Settings, state: State<'_, AppState>) -> Result
     overlay_config::save(&settings)?;
     let _ = state.pilot_id_tx.send(settings.simbrief.pilot_id.clone());
     let _ = state.active_tx.send(settings.active.clone());
+    let _ = state.youtube_tx.send(settings.youtube.clone());
     *state.settings.lock().unwrap() = settings;
     Ok(())
 }
@@ -235,16 +237,18 @@ fn main() {
     let (pilot_id_tx, pilot_id_rx) =
         watch::channel::<Option<String>>(settings.simbrief.pilot_id.clone());
     let (active_tx, active_rx) = watch::channel(settings.active.clone());
-    // Хранит последний известный план, чтобы отдавать его новым WS-клиентам
     let (last_plan_tx, last_plan_rx) = watch::channel::<Option<FlightPlanInfo>>(None);
+    let (youtube_tx, youtube_rx) = watch::channel::<YoutubeSettings>(settings.youtube.clone());
 
     // 1. SimConnect
     source_simconnect::spawn_simconnect(tx.clone());
 
-    // 1.5. YouTube chat
-    let yt_video = "TT7Tql0ANCg".to_string();
-    let yt_tx = tx.clone();
-    source_youtube::spawn_youtube_chat(yt_tx, yt_video);
+    // 1.5. YouTube chat watcher (реагирует на изменения настроек)
+    {
+        let yt_bus = tx.clone();
+        let yt_rx = youtube_rx.clone();
+        source_youtube::spawn_youtube_watcher(yt_bus, yt_rx);
+    }
 
     // 2. SimBrief
     {
@@ -339,6 +343,7 @@ fn main() {
             settings: Mutex::new(settings),
             pilot_id_tx,
             active_tx,
+            youtube_tx,
         })
         .invoke_handler(tauri::generate_handler![
             get_settings,

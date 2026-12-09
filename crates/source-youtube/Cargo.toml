@@ -4,6 +4,8 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-brainrot = "0.3.0"
+brainrot = { version = "0.2.3", default-features = false, features = ["youtube", "tls-native"] }
+futures-util = "0.3"
 overlay-core = { path = "../core" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+overlay-config = { path = "../config" }
