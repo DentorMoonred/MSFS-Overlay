@@ -4,8 +4,12 @@ version = "0.1.0"
 edition = "2021"
 
 [dependencies]
-brainrot = { version = "0.2.3", default-features = false, features = ["youtube", "tls-native"] }
+#brainrot = { version = "0.3.0", features = ["youtube", "tls-native"] }
+brainrot = { git = "https://github.com/pykeio/brainrot.git", features = ["youtube", "tls-native"] }
+reqwest = { version = "0.12", features = ["rustls-tls"] }
+http = "1"
+bytes = "1"
 futures-util = "0.3"
+overlay-config = { path = "../config" }
 overlay-core = { path = "../core" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
-overlay-config = { path = "../config" }

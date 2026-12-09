@@ -3,7 +3,7 @@
  ************************/
 
 /* ── Skin Fonts ── */
-@import url('https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,slnt,wdth,wght,ROND@1..144,-10..0,25..151,1..1000,0..100&family=M+PLUS+1+Code:wght@100..700&family=M+PLUS+1p&family=M+PLUS+Rounded+1c&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Google+Sans+Flex:opsz,slnt,wdth,wght,ROND@1..144,-10..0,25..151,1..1000,0..100&family=M+PLUS+1+Code:wght@100..700&family=M+PLUS+1p&family=M+PLUS+Rounded+1c&family=Noto+Sans:ital,wght@0,100..900;1,100..900&display=swap');
 
 :root {
     /* Core Colors */
@@ -26,6 +26,7 @@
 
     --font-main: "M PLUS Rounded 1c", sans-serif;
     --font-mono: "M PLUS 1 Code", monospace;
-    --font-sans: "Google Sans Flex", sans-serif;
+    --font-sans: "Noto Sans", system-ui, sans-serif;
+    --font-flex: "Google Sans Flex", system-ui, sans-serif;
     --font-display: "M PLUS 1p", sans-serif;
 }

@@ -1,11 +1,11 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use overlay_core::{FlightPlanInfo, OverlayMessage};
 use overlay_config::{Settings, YoutubeSettings};
-use std::collections::HashMap;
+use overlay_core::{ChatMessage, FlightPlanInfo, OverlayMessage};
+use std::collections::{HashMap, VecDeque};
 use std::net::SocketAddr;
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tauri::State;
 use tokio::sync::{broadcast, watch};
 
@@ -240,10 +240,35 @@ fn main() {
     let (last_plan_tx, last_plan_rx) = watch::channel::<Option<FlightPlanInfo>>(None);
     let (youtube_tx, youtube_rx) = watch::channel::<YoutubeSettings>(settings.youtube.clone());
 
+    // Shared chat history buffer (last 50 messages)
+    let chat_history: Arc<Mutex<VecDeque<ChatMessage>>> =
+        Arc::new(Mutex::new(VecDeque::new()));
+
+    // History keeper: subscribes once and persists all Chat messages,
+    // regardless of whether any WebSocket client is currently connected.
+    {
+        let mut history_rx = tx.subscribe();
+        let history_buf = chat_history.clone();
+        std::thread::spawn(move || loop {
+            match history_rx.blocking_recv() {
+                Ok(OverlayMessage::Chat(msg)) => {
+                    let mut guard = history_buf.lock().unwrap();
+                    guard.push_back(msg);
+                    if guard.len() > 50 {
+                        guard.pop_front();
+                    }
+                }
+                Ok(_) => {}
+                Err(broadcast::error::RecvError::Lagged(_)) => continue,
+                Err(_) => break,
+            }
+        });
+    }
+
     // 1. SimConnect
     source_simconnect::spawn_simconnect(tx.clone());
 
-    // 1.5. YouTube chat watcher (реагирует на изменения настроек)
+    // 1.5. YouTube chat watcher
     {
         let yt_bus = tx.clone();
         let yt_rx = youtube_rx.clone();
@@ -304,6 +329,7 @@ fn main() {
         let srv_tx = tx.clone();
         let srv_active = active_rx.clone();
         let srv_last_plan = last_plan_rx.clone();
+        let srv_history = chat_history.clone();
         std::thread::spawn(move || {
             let rt = tokio::runtime::Runtime::new().unwrap();
             rt.block_on(async move {
@@ -315,6 +341,7 @@ fn main() {
                     srv_tx,
                     srv_active,
                     srv_last_plan,
+                    srv_history,
                 )
                 .await
                 {
@@ -324,7 +351,7 @@ fn main() {
         });
     }
 
-    // 4. Console-лог
+    // 4. Console log
     let mut console_rx = tx.subscribe();
     std::thread::spawn(move || loop {
         if let Ok(OverlayMessage::FlightData(d)) = console_rx.blocking_recv() {

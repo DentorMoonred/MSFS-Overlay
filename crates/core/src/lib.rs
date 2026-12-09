@@ -47,6 +47,10 @@ pub struct ChatMessage {
     pub is_superchat: bool,
     pub amount: Option<String>,
     pub is_member: bool,
+    pub avatar_url: Option<String>,
+    // pub badges: Vec<String>, -- badge to string
+    pub badges: Vec<BadgeInfo>,
+    pub superchat_color: Option<String>,
 }
 
 /// Message plan for overlay from WebSocket
@@ -64,4 +68,18 @@ pub struct StatusMessage {
     pub source: String,
     pub ok: bool,
     pub message: String,
+}
+
+/// Badge information for chat messages
+#[derive(Debug, Clone, Serialize, Default)]
+pub struct BadgeInfo {
+    pub label: String,           // "MODERATOR", "OWNER"
+    pub icon_url: Option<String>, // icon URL if exists
+}
+
+/// SuperChat information for chat messages
+#[derive(Debug, Clone, Serialize)]
+pub struct SuperChat {
+    pub amount_display: String,
+    pub color: String,
 }
