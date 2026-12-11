@@ -1,6 +1,6 @@
 # MSFS Overlay
 
-> [English version (README.md)](README.md)
+> [English version README](README.md)
 
 Лёгкий и настраиваемый набор стриминговых оверлеев для **Microsoft Flight Simulator 2024** на базе **Rust** и **Tauri**. Создан для стримеров авиасимуляторов, которым нужны нативная телеметрия, живой чат и сцены для **OBS Studio**.
 

@@ -1,8 +1,9 @@
-const MAX_MESSAGES = 15;
+const MAX_MESSAGES = 10;
 const FADE_AFTER_MS = 25000;
 const FADE_DURATION_MS = 500;
 const MAX_TEXT_LEN = 250;
 const STAGGER_MS = 150;   // delay between messages in a batch
+const SUPERCHAT_FADE_AFTER_MS = 75000;
 
 // Classic YouTube colors for names in the chat by roles
 const YOUTUBE_ROLE_COLORS = {
@@ -12,6 +13,7 @@ const YOUTUBE_ROLE_COLORS = {
   MEMBER: '#2ba640',     // Brand green for YouTube member`
 };
 
+// The container for chat messages
 const container = document.getElementById('chat');
 let pendingBatch = [];
 let isProcessingBatch = false;
@@ -19,6 +21,19 @@ let isProcessingBatch = false;
 function escapeHtml(s) {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
           .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+// Normalize a hex color string to the format "#RRGGBB" or "#RRGGBBAA".
+function normalizeHexColor(raw, fallback = '#ffb300') {
+  if (!raw || typeof raw !== 'string') return fallback;
+  const trimmed = raw.trim();
+  if (/^#[0-9a-fA-F]{6}$/.test(trimmed) || /^#[0-9a-fA-F]{8}$/.test(trimmed)) {
+    return trimmed;
+  }
+  if (/^[0-9a-fA-F]{6}$/.test(trimmed)) {
+    return '#' + trimmed;
+  }
+  return fallback;
 }
 
 // Get the label and icon URL for a badge, regardless of whether it's a string or an object.
@@ -34,6 +49,7 @@ function getBadgeInfo(badge) {
     iconUrl: String(badge.icon_url || badge.iconUrl || badge.url || '').trim(),
   };
 }
+
 // Get the label for a badge, regardless of whether it's a string or an object.
 function getBadgeLabel(badge) {
   if (typeof badge === 'string') return badge;
@@ -41,11 +57,12 @@ function getBadgeLabel(badge) {
   return String(badge.label || badge.name || badge.kind || badge.role || '');
 }
 
+// Streaming chat messages are handled in batches to avoid overwhelming the overlay with too many messages at once. Each message is added to a queue and processed one by one with a small delay between them. This ensures that the chat appears smoothly and doesn't flood the screen with multiple messages at once.
 function addMessage(msg) {
-  if (msg.is_superchat) return;
+  const isSuperchat = Boolean(msg.is_superchat);
 
   const el = document.createElement('div');
-  el.className = 'chat-msg';
+  el.className = isSuperchat ? 'chat-msg superchat' : 'chat-msg';
 
   const parsedBadges = (Array.isArray(msg.badges) ? msg.badges : [])
     .map(getBadgeInfo)
@@ -69,7 +86,7 @@ function addMessage(msg) {
     el.classList.add('verified');
   }
 
-  // Рендерим значки: если есть картинка — <img>, если нет — компактный текстовый фолбэк
+  // Значки: картинка или текстовый фолбэк
   const badgesHtml = parsedBadges
     .map(b => {
       const safeLabel = escapeHtml(b.label);
@@ -94,7 +111,28 @@ function addMessage(msg) {
     role === 'member'    ? YOUTUBE_ROLE_COLORS.MEMBER :
     role === 'verified'  ? YOUTUBE_ROLE_COLORS.VERIFIED : '';
 
-  const authorStyle = authorColor ? ` style="color: ${authorColor};"` : '';
+  const amountRaw = String(msg.superchat_amount || msg.amount || '').trim();
+  const amountHtml = isSuperchat && amountRaw
+    ? `<span class="sc-amount">${escapeHtml(amountRaw)}</span>`
+    : '';
+
+  let authorStyle = '';
+  if (isSuperchat) {
+    const scColor = normalizeHexColor(
+      msg.superchat_color || msg.sc_color || msg.header_color
+    );
+    el.style.setProperty('--sc-color', scColor);
+    // В шапке суперчата имя хорошо читается тёмным или светлым в зависимости от тира;
+    // если не задан свой цвет, берём тёмный поверх яркой плашки тира
+    const scAuthorColor = msg.sc_author_color || '#111111';
+    authorStyle = ` style="color: ${escapeHtml(scAuthorColor)};"`;
+  } else if (authorColor) {
+    authorStyle = ` style="color: ${authorColor};"`;
+  }
+
+  const textBlock = text
+    ? `<span class="chat-text">${escapeHtml(text)}</span>`
+    : '';
 
   el.innerHTML =
     avatar +
@@ -102,8 +140,9 @@ function addMessage(msg) {
       `<div class="chat-header">` +
         `<span class="chat-author"${authorStyle}>${escapeHtml(msg.author || '?')}</span>` +
         badgesHtml +
+        amountHtml +
       `</div>` +
-      `<span class="chat-text">${escapeHtml(text)}</span>` +
+      textBlock +
     `</div>`;
 
   container.appendChild(el);
@@ -112,10 +151,12 @@ function addMessage(msg) {
     container.removeChild(container.firstChild);
   }
 
+  const fadeAfter = isSuperchat ? SUPERCHAT_FADE_AFTER_MS : FADE_AFTER_MS;
+
   setTimeout(() => {
     el.classList.add('fading');
     setTimeout(() => el.remove(), FADE_DURATION_MS);
-  }, FADE_AFTER_MS);
+  }, fadeAfter);
 }
 
 // Queue messages and insert them one by one with a small delay.

@@ -1,7 +1,8 @@
 use overlay_core::FlightPlanInfo;
 use once_cell::sync::Lazy;
 use reqwest::Client;
-use serde::Deserialize;
+// use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
 static HTTP_CLIENT: Lazy<Client> = Lazy::new(|| {
@@ -22,7 +23,15 @@ struct SimBriefResponse {
     general: SimBriefGeneral,
     atc: Option<SimBriefAtc>,
 }
-
+// ATIS
+#[derive(Debug, Clone, Deserialize, Serialize)]
+pub struct SimBriefAtis {
+    pub letter: Option<String>,
+    pub message: Option<String>,
+    #[serde(rename = "type")]
+    pub type_: Option<String>,
+}
+// Airport
 #[derive(Debug, Deserialize)]
 struct SimBriefAirport {
     icao_code: Option<String>,
@@ -30,8 +39,12 @@ struct SimBriefAirport {
     pos_lat: Option<f64>,
     #[serde(default, deserialize_with = "deserialize_optional_f64_from_string")]
     pos_long: Option<f64>,
+    metar: Option<String>,
+    taf: Option<String>,
+    metar_category: Option<String>,
+    atis: Option<SimBriefAtis>,
 }
-
+// Aircraft
 #[derive(Debug, Deserialize)]
 struct SimBriefAircraft {
     reg: Option<String>,
@@ -74,6 +87,27 @@ where
     }
 }
 
+/// REequesting ATIS TAR METAR
+fn format_atis(atis: Option<&SimBriefAtis>) -> Option<String> {
+    let a = atis?;
+    let letter = a
+        .letter
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+    let msg = a
+        .message
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty());
+
+    match (letter, msg) {
+        (Some(l), Some(m)) => Some(format!("[{l}] {m}")),
+        (None, Some(m)) => Some(m.to_string()),
+        (Some(l), None) => Some(format!("[{l}]")),
+        (None, None) => None,
+    }
+}
 /// Requesting last flight plan by Pilot ID from SimBrief
 pub async fn fetch_plan(pilot_id: &str) -> Result<FlightPlanInfo, String> {
     let url = format!(
@@ -136,5 +170,13 @@ pub async fn fetch_plan(pilot_id: &str) -> Result<FlightPlanInfo, String> {
         origin_lon: parsed.origin.pos_long,
         destination_lat: parsed.destination.pos_lat,
         destination_lon: parsed.destination.pos_long,
+        origin_metar: parsed.origin.metar,
+        origin_taf: parsed.origin.taf,
+        origin_metar_category: parsed.origin.metar_category,
+        origin_atis: format_atis(parsed.origin.atis.as_ref()),
+        destination_metar: parsed.destination.metar,
+        destination_taf: parsed.destination.taf,
+        destination_metar_category: parsed.destination.metar_category,
+        destination_atis: format_atis(parsed.destination.atis.as_ref()),
     })
 }

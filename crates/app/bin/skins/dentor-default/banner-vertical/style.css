@@ -1,7 +1,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 
 html, body {
-  width: 340px;
+  width: 360px;
   height: 100vh;
   overflow: hidden;
   margin: 0;
@@ -20,7 +20,7 @@ html, body {
 .chat {
   position: fixed;
   top: 100px;
-  left: 0;
+  left: 10px;
   width: 340px;
   max-height: calc(100vh - 200px);
   display: flex;
@@ -32,7 +32,7 @@ html, body {
 
 /* Chat messages */
 .chat-msg {
-  padding: 8px 16px;
+  padding: 8px 16px 8px 8px;
   display: flex;
   gap: 8px;
   align-items: flex-start;
@@ -41,6 +41,12 @@ html, body {
   corner-shape: squircle;
   animation: slide-in 0.3s ease-out;
   transition: opacity 0.6s ease-out;
+}
+
+.chat-msg.superchat .chat-author,
+.chat-msg.superchat .chat-text {
+  color: inherit;
+  mix-blend-mode: difference;
 }
 
 .chat-body {
@@ -74,30 +80,24 @@ html, body {
   text-transform: uppercase;
 }
 
-.chat-badge-moderator { background: #5e84f1; color: #fff; }
-.chat-badge-owner     { background: #ffd600; color: #000; }
-.chat-badge-member    { background: #2ba640; color: #fff; }
-
-/* Chat text for members */
-.chat-msg.member .chat-author { color: #2ba640; }
-/* Chat text for moderators */
-.chat-msg.moderator .chat-author { color: #5e84f1; }
-/* Chat text for admins */
-.chat-msg.admin .chat-author { color: var(--service-warning); }
-/* Chat text for owners */
-.chat-msg.owner .chat-author { color: var(--service-error); }
-/* Chat text for bots */
-.chat-msg.bot .chat-author { color: var(--service-info); } 
-/* Chat text for subscribers */
-.chat-msg.subscriber .chat-author { color: var(--service-info); }
-/* Chat text for VIPs */
-.chat-msg.vip .chat-author { color: var(--service-info); }
-/* Chat text for staff */
-.chat-msg.staff .chat-author { color: var(--service-info); }
-
-/* Last message has no bottom border */
 .chat-msg:last-child {
   border-bottom: none;
+}
+
+.chat-badge-icon {
+  width: 14px;
+  height: 14px;
+  vertical-align: middle;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.chat-avatar-placeholder {
+  width: 20px;
+  height: 20px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
 /* Fading messages */
@@ -122,6 +122,62 @@ html, body {
   font-size: 13px;
   line-height: 1.5;
   color: rgba(255 255 255 / .75);
+  word-wrap: break-word;
+  font-weight: 300;
+}
+
+/* Chat message styles by role */
+.chat-msg.moderator {
+  background-color: color-mix(in srgb, var(--yt-moderator) 15%, transparent);
+}
+.chat-msg.owner {
+  background-color: color-mix(in srgb, var(--yt-owner) 15%, transparent);
+}
+.chat-msg.verified {
+  background-color: color-mix(in srgb, var(--yt-verified) 15%, transparent);
+}
+.chat-msg.member {
+  background-color: color-mix(in srgb, var(--yt-member) 15%, transparent);
+}
+
+.chat-msg.superchat {
+  --sc-color: #ffb300;
+  background: var(--sc-color);
+  padding: 0;
+  text-shadow: none;
+}
+
+.chat-msg.superchat .chat-avatar,
+.chat-msg.superchat .chat-avatar-placeholder {
+  margin: 8px 0 8px 8px;
+}
+
+.chat-msg.superchat .chat-body {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.chat-msg.superchat .chat-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+}
+
+.chat-msg.superchat .sc-amount {
+  margin-left: auto;
+  font-weight: 600;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.chat-msg.superchat .chat-text {
+  padding: 7px 10px;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
   word-wrap: break-word;
   font-weight: 300;
 }

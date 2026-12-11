@@ -1,6 +1,6 @@
-use futures_util::StreamExt;
 use brainrot::youtube::{
     Chat, ChatEvent, Client, RequestExecutor, Response, Run, StreamChatMode, StreamContext,
+    StreamStatus, query_channel,
 };
 use overlay_config::YoutubeSettings;
 use overlay_core::{BadgeInfo, ChatMessage, OverlayMessage};
@@ -43,6 +43,36 @@ impl Response for ReqwestResponse {
     async fn recv_chunk(&mut self) -> Result<Option<bytes::Bytes>, Self::Error> {
         self.0.chunk().await
     }
+}
+
+// ── Channel → video ID ────────────────────────────────────
+async fn resolve_video_id<E: RequestExecutor>(
+    client: &Client<E>,
+    input: &str,
+) -> Result<String, String> {
+    let input = input.trim();
+
+    if input.len() == 11 && input.is_ascii() {
+        return Ok(input.to_string());
+    }
+
+    if input.starts_with("UC") && input.len() == 24 {
+        println!("[YouTube] Resolving channel: {input}");
+        let streams = query_channel(input, client)
+            .await
+            .map_err(|e| format!("query_channel: {e}"))?;
+        for s in streams {
+            if matches!(s.status(), StreamStatus::Live) {
+                println!("[YouTube] Found live: {} ({})", s.id(), s.title());
+                return Ok(s.id().to_string());
+            }
+        }
+        return Err("No active live stream on this channel".to_string());
+    }
+
+    Err(format!(
+        "Expected video ID (11 chars) or UC... channel ID (24 chars), got: {input}"
+    ))
 }
 
 // ── Watcher ───────────────────────────────────────────────
@@ -88,11 +118,21 @@ pub fn spawn_youtube_watcher(
     });
 }
 
-// ── Chat loop ─────────────────────────────────────────────
-async fn run_chat(tx: broadcast::Sender<OverlayMessage>, video_id: String) {
-    let mut seen_ids = std::collections::HashSet::new();
+// ── Polling loop ──────────────────────────────────────────
+async fn run_chat(tx: broadcast::Sender<OverlayMessage>, input: String) {
+    let mut seen_ids: std::collections::HashSet<String> = std::collections::HashSet::new();
 
-    println!("[YouTube] Starting chat stream for: {}", video_id);
+    // Resolve the input to a video ID once (may query a channel).
+    let resolve_client = Client::new(ReqwestExecutor::default());
+    let video_id = match resolve_video_id(&resolve_client, &input).await {
+        Ok(id) => id,
+        Err(e) => {
+            eprintln!("[YouTube] resolve error: {e}");
+            return;
+        }
+    };
+
+    println!("[YouTube] Polling loop starting for: {video_id}");
 
     loop {
         let executor = ReqwestExecutor::default();
@@ -101,7 +141,7 @@ async fn run_chat(tx: broadcast::Sender<OverlayMessage>, video_id: String) {
         let context = match StreamContext::new(client, &video_id, StreamChatMode::Top).await {
             Ok(c) => c,
             Err(e) => {
-                eprintln!("[YouTube] connect error: {e}");
+                eprintln!("[YouTube] context error: {e}");
                 tokio::time::sleep(std::time::Duration::from_secs(8)).await;
                 continue;
             }
@@ -116,47 +156,42 @@ async fn run_chat(tx: broadcast::Sender<OverlayMessage>, video_id: String) {
             }
         };
 
-        // 1. Стартовый снимок сообщений при подключении
+        // Drain the snapshot of recent messages at connection time.
         let initial: Vec<ChatEvent> = chat.initial_events().collect();
-        println!("[YouTube] initial_events: {} items", initial.len());
-
+        let before = seen_ids.len();
         for event in initial {
             emit_event_dedup(event, &tx, &mut seen_ids);
         }
+        let new_count = seen_ids.len() - before;
 
-// 2. Живой поток новых событий в том же соединении
-        println!("[YouTube] Listening for live events...");
-        while let Some(res) = chat.next().await {
-            match res {
-                Ok(event) => emit_event_dedup(event, &tx, &mut seen_ids),
-                Err(e) => {
-                    eprintln!("[YouTube] stream error: {e}");
-                    break;
-                }
-            }
+        if new_count > 0 {
+            println!(
+                "[YouTube] poll: +{} new (total {})",
+                new_count,
+                seen_ids.len()
+            );
         }
 
-        // Поток закрылся или упал — ждём и переподключаемся
-        eprintln!("[YouTube] stream ended, reconnecting in 8s...");
+        // Chat is dropped here at the end of the iteration, then recreated.
+        // This works around brainrot's signaller hanging on live streams.
         tokio::time::sleep(std::time::Duration::from_secs(8)).await;
     }
 }
 
+// ── Dedup + emit ──────────────────────────────────────────
 fn emit_event_dedup(
     event: ChatEvent,
     tx: &broadcast::Sender<OverlayMessage>,
     seen_ids: &mut std::collections::HashSet<String>,
 ) {
-    let id_opt = match &event {
-        ChatEvent::Message { id, .. } => Some(id.as_str()),
-        ChatEvent::Membership { id, .. } => Some(id.as_str()),
-        ChatEvent::MembershipGift { id, .. } => Some(id.as_str()),
+    let id = match &event {
+        ChatEvent::Message { id, .. } => id.as_str(),
+        ChatEvent::Membership { id, .. } => id.as_str(),
+        ChatEvent::MembershipGift { id, .. } => id.as_str(),
     };
 
-    if let Some(id) = id_opt {
-        if !seen_ids.insert(id.to_string()) {
-            return;
-        }
+    if !seen_ids.insert(id.to_string()) {
+        return;
     }
 
     handle_event(event, tx);
@@ -180,20 +215,16 @@ fn handle_event(event: ChatEvent, tx: &broadcast::Sender<OverlayMessage>) {
                 .as_ref()
                 .map(|s| format!("#{:06X}", s.header_background_color & 0x00FF_FFFF));
 
-            let avatar_url = pick_avatar(&author.avatars);
-            let badges = map_badges(&author.badges);
-
             let msg = ChatMessage {
                 author: author.name.unwrap_or(author.id),
                 text,
                 is_superchat: superchat.is_some(),
                 amount: superchat.map(|s| s.amount),
                 is_member: false,
-                avatar_url,
-                badges,
+                avatar_url: pick_avatar(&author.avatars),
+                badges: map_badges(&author.badges),
                 superchat_color,
             };
-
             let _ = tx.send(OverlayMessage::Chat(msg));
         }
         ChatEvent::Membership {
@@ -203,7 +234,6 @@ fn handle_event(event: ChatEvent, tx: &broadcast::Sender<OverlayMessage>) {
             if text.trim().is_empty() {
                 return;
             }
-
             let msg = ChatMessage {
                 author: user.name.unwrap_or(user.id),
                 text,
@@ -214,7 +244,6 @@ fn handle_event(event: ChatEvent, tx: &broadcast::Sender<OverlayMessage>) {
                 badges: map_badges(&user.badges),
                 superchat_color: None,
             };
-
             let _ = tx.send(OverlayMessage::Chat(msg));
         }
         ChatEvent::MembershipGift {
@@ -224,7 +253,6 @@ fn handle_event(event: ChatEvent, tx: &broadcast::Sender<OverlayMessage>) {
             if text.trim().is_empty() {
                 return;
             }
-
             let msg = ChatMessage {
                 author: gifter.name.unwrap_or(gifter.id),
                 text,
@@ -235,7 +263,6 @@ fn handle_event(event: ChatEvent, tx: &broadcast::Sender<OverlayMessage>) {
                 badges: map_badges(&gifter.badges),
                 superchat_color: None,
             };
-
             let _ = tx.send(OverlayMessage::Chat(msg));
         }
     }

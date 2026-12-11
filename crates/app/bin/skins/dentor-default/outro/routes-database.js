@@ -65,21 +65,18 @@ window.ROUTES_DB = {
 };
 
 window.AIRLINES_DB = {
-  // Япония
-  "ANA": { "name": "All Nippon Airways", "icao": "ANA", "iconClass": "si si-ana" },
-  "JAL": { "name": "Japan Airlines", "icao": "JAL", "iconClass": "si si-japanairlines" },
-  "SKY": { "name": "Skymark Airlines", "icao": "SKY", "iconClass": "" },
-  "SFJ": { "name": "StarFlyer", "icao": "SFJ", "iconClass": "" },
-  // Россия
-  "AFL": { "name": "Aeroflot", "icao": "AFL", "iconClass": "si si-aeroflot" },
-  "S7S": { "name": "S7 Airlines", "icao": "SBI", "iconClass": "si si-s7airlines" },
-  "PBD": { "name": "Pobeda", "icao": "PBD", "iconClass": "" },
-  "SVR": { "name": "Ural Airlines", "icao": "SVR", "iconClass": "" },
-  // Европа
-  "DLH": { "name": "Lufthansa", "icao": "DLH", "iconClass": "si si-lufthansa" },
-  "BAW": { "name": "British Airways", "icao": "BAW", "iconClass": "si si-britishairways" },
-  "KLM": { "name": "KLM", "icao": "KLM", "iconClass": "si si-klm" },
-  "AFR": { "name": "Air France", "icao": "AFR", "iconClass": "si si-airfrance" },
-  "IBE": { "name": "Iberia", "icao": "IBE", "iconClass": "si si-iberia" },
-  "SAS": { "name": "SAS", "icao": "SAS", "iconClass": "si si-sas" }
+  "ANA": { "name": "All Nippon Airways", "icao": "ANA", "iata": "NH" },
+  "JAL": { "name": "Japan Airlines",     "icao": "JAL", "iata": "JL" },
+  "SKY": { "name": "Skymark Airlines",   "icao": "SKY", "iata": "BC" },
+  "SFJ": { "name": "StarFlyer",          "icao": "SFJ", "iata": "7G" },
+  "AFL": { "name": "Aeroflot",           "icao": "AFL", "iata": "SU" },
+  "S7S": { "name": "S7 Airlines",        "icao": "SBI", "iata": "S7" },
+  "PBD": { "name": "Pobeda",             "icao": "PBD", "iata": "DP" },
+  "SVR": { "name": "Ural Airlines",      "icao": "SVR", "iata": "U6" },
+  "DLH": { "name": "Lufthansa",          "icao": "DLH", "iata": "LH" },
+  "BAW": { "name": "British Airways",    "icao": "BAW", "iata": "BA" },
+  "KLM": { "name": "KLM",                "icao": "KLM", "iata": "KL" },
+  "AFR": { "name": "Air France",         "icao": "AFR", "iata": "AF" },
+  "IBE": { "name": "Iberia",             "icao": "IBE", "iata": "IB" },
+  "SAS": { "name": "SAS",                "icao": "SAS", "iata": "SK" }
 };

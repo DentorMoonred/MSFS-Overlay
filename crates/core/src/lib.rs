@@ -37,6 +37,15 @@ pub struct FlightPlanInfo {
     pub origin_lon: Option<f64>,
     pub destination_lat: Option<f64>,
     pub destination_lon: Option<f64>,
+    pub origin_metar: Option<String>,
+    // TAF METAR ATIS
+    pub origin_taf: Option<String>,
+    pub origin_metar_category: Option<String>,
+    pub origin_atis: Option<String>,
+    pub destination_metar: Option<String>,
+    pub destination_taf: Option<String>,
+    pub destination_metar_category: Option<String>,
+    pub destination_atis: Option<String>,
 }
 
 /// Chat Message from YouTube Live Chat
@@ -75,11 +84,4 @@ pub struct StatusMessage {
 pub struct BadgeInfo {
     pub label: String,           // "MODERATOR", "OWNER"
     pub icon_url: Option<String>, // icon URL if exists
-}
-
-/// SuperChat information for chat messages
-#[derive(Debug, Clone, Serialize)]
-pub struct SuperChat {
-    pub amount_display: String,
-    pub color: String,
 }

@@ -29,4 +29,10 @@
     --font-sans: "Noto Sans", system-ui, sans-serif;
     --font-flex: "Google Sans Flex", system-ui, sans-serif;
     --font-display: "M PLUS 1p", sans-serif;
+
+    /* YouTube Colors */
+    --yt-owner: #ffd600;
+    --yt-moderator: #5e84f1;
+    --yt-verified: #aaaaaa;
+    --yt-member: #2ba640;
 }

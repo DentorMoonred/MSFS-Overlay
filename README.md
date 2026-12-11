@@ -1,6 +1,6 @@
 # MSFS Overlay
 
-> [Russian Version (README.ru.md)](README.ru.md)
+> [Russian version README](README.ru.md)
 
 A lightweight, customizable streaming overlay suite for **Microsoft Flight Simulator 2024**, built with Rust and Tauri. Designed for flight sim streamers who want clean, native telemetry, live chat, and custom scene overlays in OBS Studio.
 
