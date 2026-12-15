@@ -1,6 +1,6 @@
 {
   "productName": "MSFS Overlay",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "identifier": "com.example.msfsoverlay",
   "build": {
     "frontendDist": "ui"
@@ -15,7 +15,8 @@
         "minWidth": 700,
         "minHeight": 550,
         "center": true,
-        "resizable": true
+        "resizable": true,
+        "devtools": false
       }
     ]
   },

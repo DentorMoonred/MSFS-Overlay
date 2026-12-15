@@ -4,21 +4,6 @@
 /* GOOGLE FONTS */
 /* @import url('https://fonts.googleapis.com/css2?family=B612:ital,wght@0,400;0,700;1,400;1,700&family=Doto:wght,ROND@100..900,94&family=Google+Sans+Flex:opsz,slnt,wdth,wght,ROND@1..144,-10..0,25..151,1..1000,0..100&family=Montserrat:ital,wght@0,100..900;1,100..900&family=Oswald:wght@200..700&family=PT+Mono&display=swap'); */
 
-:root {
-    /* Золотисто-красный ламповый спектр */
-    --lamp-gold: rgba(255, 177, 66, 0.95);
-    --lamp-amber: rgba(255, 99, 72, 0.15);
-    --lamp-glow-core: #ffd32a;
-
-    /* Размеры */
-    --gauge-size: 120px;
-
-    --font-main: "M PLUS Rounded 1c", sans-serif;
-    --font-mono: "M PLUS 1 Code", monospace;
-    --font-sans: "Noto Sans", system-ui, sans-serif;
-    --font-flex: "Google Sans Flex", system-ui, sans-serif;
-    --font-display: "M PLUS 1p", sans-serif;
-}
 
 body {
     background: url("bg.png") no-repeat center center fixed;
@@ -130,8 +115,7 @@ body {
     bottom: 0;
     left: 0;
     right: 0;
-    color: var(--secondary-hover-rgba);
-    font-family: var(--font-mono);
+    font-family: var(--font-serif);
     font-weight: 400;
 }
 .footer-links {
@@ -146,18 +130,48 @@ body {
     text-transform: uppercase;
     font-size: 18px;
     margin: 0 30vw;
+    
+    color: transparent;
 }
 .footer-links div {
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 4px;
-    padding: 6px;
-    border-radius: 16px;
-    corner-shape: squircle;
-    background-color: var(--primary-hover-rgba);
+    /* padding: 6px; */
+    /* border-radius: 16px;
+    corner-shape: squircle; */
+    /* color: transparent; */
+    /* background-color: #1565c0; */
+    background-clip: text;
+    text-box-trim: trim-both;   
+    line-height: 1;
 }
-
+.footer-links span {
+    display: inline-flex;
+    font-family: var(--font-sans);
+    text-box-trim: trim-both;
+    text-box-edge: cap alphabetic;
+    font-size: 11px;
+    font-weight: 700;
+    background-clip: text;
+}
+.footer-links div::before {
+    font-size: 12px;
+    display: inline-flex;
+    line-height: 1;
+}
+/* MEDIA IDENTITY COLORS */
+.footer-links .instagram {background: linear-gradient(45deg,#feda75 0%,#fa7e1e 25%,#d62976 50%,#962fbf 75%,#4f5bd5 100%); background-clip: text;}
+.footer-links .vkontake {background: rgb(0 119 255); background-clip: text;}
+.footer-links .youtube {background: rgb(255 0 51); background-clip: text;}
+.footer-links .facebook {background: rgb(8 102 255); background-clip: text;}
+.footer-links .twitch {background: rgb(145 70 255); background-clip: text;}
+.footer-links .patreon {background: rgb(238 187 163); background-clip: text;}
+.footer-links .discord {background: rgb(88 101 242); background-clip: text;}
+.footer-links .tiktok {background: rgb(37 244 238); background-clip: text;}
+.footer-links .x-twitter {background: rgb(255 255 255 / .5); background-clip: text;}
+/* BOTTOM HIGHLIGHT */
 .board-info {
     line-height: 1;
     padding: 1.25em;

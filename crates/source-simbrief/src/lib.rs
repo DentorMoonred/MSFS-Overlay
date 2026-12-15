@@ -1,7 +1,6 @@
 use overlay_core::FlightPlanInfo;
 use once_cell::sync::Lazy;
 use reqwest::Client;
-// use serde::Deserialize;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
@@ -23,31 +22,39 @@ struct SimBriefResponse {
     general: SimBriefGeneral,
     atc: Option<SimBriefAtc>,
 }
-// ATIS
+
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct SimBriefAtis {
+    #[serde(default, deserialize_with = "deserialize_optional_string_lenient")]
     pub letter: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_string_lenient")]
     pub message: Option<String>,
-    #[serde(rename = "type")]
+    #[serde(default, rename = "type", deserialize_with = "deserialize_optional_string_lenient")]
     pub type_: Option<String>,
 }
-// Airport
+
 #[derive(Debug, Deserialize)]
 struct SimBriefAirport {
+    #[serde(default, deserialize_with = "deserialize_optional_string_lenient")]
     icao_code: Option<String>,
     #[serde(default, deserialize_with = "deserialize_optional_f64_from_string")]
     pos_lat: Option<f64>,
     #[serde(default, deserialize_with = "deserialize_optional_f64_from_string")]
     pos_long: Option<f64>,
+    #[serde(default, deserialize_with = "deserialize_optional_string_lenient")]
     metar: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_string_lenient")]
     taf: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_string_lenient")]
     metar_category: Option<String>,
     atis: Option<SimBriefAtis>,
 }
-// Aircraft
+
 #[derive(Debug, Deserialize)]
 struct SimBriefAircraft {
+    #[serde(default, deserialize_with = "deserialize_optional_string_lenient")]
     reg: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_string_lenient")]
     icao_code: Option<String>,
 }
 
@@ -55,15 +62,36 @@ struct SimBriefAircraft {
 struct SimBriefGeneral {
     #[serde(default, deserialize_with = "deserialize_optional_f64_from_string")]
     initial_altitude: Option<f64>,
+    #[serde(default, deserialize_with = "deserialize_optional_string_lenient")]
     route: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_string_lenient")]
     route_distance: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_string_lenient")]
     est_time_enroute: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_string_lenient")]
     flight_number: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
 struct SimBriefAtc {
+    #[serde(default, deserialize_with = "deserialize_optional_string_lenient")]
     callsign: Option<String>,
+}
+
+/// Accepts a string, a number, a bool, or an empty object `{}` (SimBrief uses
+/// `{}` for missing string fields). Returns `None` for anything that isn't a
+/// scalar.
+fn deserialize_optional_string_lenient<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let opt = Option::<serde_json::Value>::deserialize(deserializer)?;
+    match opt {
+        Some(serde_json::Value::String(s)) => Ok(Some(s)),
+        Some(serde_json::Value::Number(n)) => Ok(Some(n.to_string())),
+        Some(serde_json::Value::Bool(b)) => Ok(Some(b.to_string())),
+        _ => Ok(None), // map, array, null → None
+    }
 }
 
 fn deserialize_optional_f64_from_string<'de, D>(deserializer: D) -> Result<Option<f64>, D::Error>
@@ -87,7 +115,7 @@ where
     }
 }
 
-/// REequesting ATIS TAR METAR
+/// Formats the ATIS into a single string like "[M] KAZAN INTL ARPT, INFO MIKE...".
 fn format_atis(atis: Option<&SimBriefAtis>) -> Option<String> {
     let a = atis?;
     let letter = a
@@ -108,14 +136,14 @@ fn format_atis(atis: Option<&SimBriefAtis>) -> Option<String> {
         (None, None) => None,
     }
 }
-/// Requesting last flight plan by Pilot ID from SimBrief
+
+/// Fetches the last flight plan for the given SimBrief Pilot ID.
 pub async fn fetch_plan(pilot_id: &str) -> Result<FlightPlanInfo, String> {
     let url = format!(
         "https://www.simbrief.com/api/xml.fetcher.php?userid={}&json=1",
         pilot_id
     );
 
-    // Using the client with timeouts
     let resp = HTTP_CLIENT
         .get(&url)
         .send()

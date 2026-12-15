@@ -14,9 +14,14 @@ pub struct FlightData {
     pub atc_id: Option<String>,
     pub atc_model: Option<String>,
     pub title: Option<String>,
-    pub gps_distance_remaining_nm: Option<f64>,
+
+    // GPS waypoint-based
+    pub gps_distance_remaining_nm: Option<f64>,     // remain to destination
+    pub gps_flightplan_total_nm: Option<f64>,       // full route lenght according flight plan
+    pub gps_wp_distance_nm: Option<f64>,            // to next waypoint
+    pub gps_next_id: Option<String>,                // next waypoint name
+    // pub gps_wp_index: Option<u32>,                  next waypoint index
     pub gps_ete_seconds: Option<f64>,
-    pub gps_next_id: Option<String>,
 }
 
 /// Flight Plan Information // EFB or SimBrief
