@@ -14,7 +14,7 @@
 
 ## Быстрый старт (установка)
 
-1. Перейди на страницу [**MSFS Overlay Releases**](https://github.com/DentorMoonred/MSFS-Overlay/releases) и скачай актуальный установщик Windows версии **v0.2.1**.
+1. Перейди на страницу [**MSFS Overlay Releases**](https://github.com/DentorMoonred/MSFS-Overlay/releases) и скачай актуальный установщик Windows.
 2. Запусти установщик и открой **MSFS Overlay**.
 3. В разделе **Settings** укажи свой **SimBrief Username/Pilot ID**, **YouTube Stream ID** и параметры оверлеев.
 4. В **OBS Studio** добавь новый **Browser Source** (`+` -> *Browser*), вставь URL оверлея из приложения и задай разрешение холста (например, `1920x1080` или `2560x1080`).
@@ -30,6 +30,7 @@
 - `crates/source-simconnect` — нативная интеграция телеметрии MSFS через SimConnect
 - `crates/source-simbrief` — загрузка полётного плана OFP из SimBrief
 - `crates/source-youtube` — чтение потока живого чата YouTube
+- `crates/source-twitch` — чтение потока живого чата Twitch
 - `crates/template-registry` — управление шаблонами оверлеев
 
 ## Сборка из исходников

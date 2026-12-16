@@ -118,6 +118,11 @@ async function initTemplates() {
         document.getElementById('yt-enabled').checked = settings.youtube.enabled;
         document.getElementById('yt-channel').value = settings.youtube.channel || '';
     }
+    
+    if (settings.twitch) {
+        document.getElementById('tw-enabled').checked = Boolean(settings.twitch.enabled);
+        document.getElementById('tw-channel').value = settings.twitch.channel || '';
+    }
 }
 
 // --- Skin bar ---
@@ -279,6 +284,9 @@ $('#save-config').addEventListener('click', async () => {
         settings.youtube = settings.youtube || {};
         settings.youtube.enabled = document.getElementById('yt-enabled').checked;
         settings.youtube.channel = document.getElementById('yt-channel').value.trim() || null;
+        settings.twitch = settings.twitch || {};
+        settings.twitch.enabled = document.getElementById('tw-enabled').checked;
+        settings.twitch.channel = document.getElementById('tw-channel').value.trim() || null;
 
         await invoke('save_settings', { settings });
 

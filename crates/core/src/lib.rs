@@ -16,11 +16,10 @@ pub struct FlightData {
     pub title: Option<String>,
 
     // GPS waypoint-based
-    pub gps_distance_remaining_nm: Option<f64>,     // remain to destination
-    pub gps_flightplan_total_nm: Option<f64>,       // full route lenght according flight plan
-    pub gps_wp_distance_nm: Option<f64>,            // to next waypoint
-    pub gps_next_id: Option<String>,                // next waypoint name
-    // pub gps_wp_index: Option<u32>,                  next waypoint index
+    pub gps_distance_remaining_nm: Option<f64>,
+    pub gps_flightplan_total_nm: Option<f64>,
+    pub gps_wp_distance_nm: Option<f64>,
+    pub gps_next_id: Option<String>,
     pub gps_ete_seconds: Option<f64>,
 }
 
@@ -51,6 +50,8 @@ pub struct FlightPlanInfo {
     pub destination_taf: Option<String>,
     pub destination_metar_category: Option<String>,
     pub destination_atis: Option<String>,
+    pub waypoints: Vec<Waypoint>,
+
 }
 
 /// Chat Message from YouTube Live Chat
@@ -62,9 +63,10 @@ pub struct ChatMessage {
     pub amount: Option<String>,
     pub is_member: bool,
     pub avatar_url: Option<String>,
-    // pub badges: Vec<String>, -- badge to string
     pub badges: Vec<BadgeInfo>,
     pub superchat_color: Option<String>,
+    pub author_color: Option<String>,
+    pub platform: Option<String>,
 }
 
 /// Message plan for overlay from WebSocket
@@ -89,4 +91,12 @@ pub struct StatusMessage {
 pub struct BadgeInfo {
     pub label: String,           // "MODERATOR", "OWNER"
     pub icon_url: Option<String>, // icon URL if exists
+}
+
+#[derive(Debug, Clone, Serialize, Default)]
+pub struct Waypoint {
+    pub ident: String,
+    pub lat: f64,
+    pub lon: f64,
+    pub kind: Option<String>, // "wpt", "apt", "ltlg" (TOC/TOD)
 }

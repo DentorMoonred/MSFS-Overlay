@@ -2694,7 +2694,7 @@ checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
 name = "overlay-app"
-version = "0.2.2"
+version = "0.3.0"
 dependencies = [
  "overlay-config",
  "overlay-core",
@@ -2703,6 +2703,7 @@ dependencies = [
  "serde_json",
  "source-simbrief",
  "source-simconnect",
+ "source-twitch",
  "source-youtube",
  "tauri",
  "tauri-build",
@@ -3846,6 +3847,19 @@ dependencies = [
  "overlay-core",
  "simconnect-sdk",
  "tokio",
+]
+
+[[package]]
+name = "source-twitch"
+version = "0.1.0"
+dependencies = [
+ "brainrot",
+ "futures-util",
+ "overlay-config",
+ "overlay-core",
+ "reqwest 0.12.28",
+ "tokio",
+ "uuid",
 ]
 
 [[package]]

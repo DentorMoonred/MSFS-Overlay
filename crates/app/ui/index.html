@@ -12,6 +12,10 @@
 				<span class="tab-icon icon-on-air"></span>
 				<span data-i18n="tab.on_air">On Air</span>
 			</div>
+			<div class="tab" data-tab="banners">
+				<span class="tab-icon icon-banners"></span>
+				<span data-i18n="tab.banners">Chats</span>
+			</div>
 			<div class="tab" data-tab="intro">
 				<span class="tab-icon icon-intro"></span>
 				<span data-i18n="tab.intro">Intro</span>
@@ -23,10 +27,6 @@
 			<div class="tab" data-tab="outro">
 				<span class="tab-icon icon-outro"></span>
 				<span data-i18n="tab.outro">Outro</span>
-			</div>
-			<div class="tab" data-tab="banners">
-				<span class="tab-icon icon-banners"></span>
-				<span data-i18n="tab.banners">Banners</span>
 			</div>
 			<div class="tab" data-tab="config">
 				<span class="tab-icon icon-config"></span>
@@ -122,23 +122,9 @@
 				</div>
 			</div>
 
-			<!-- BANNERS -->
+			<!-- CHATS -->
 			<div class="page" id="page-banners">
-				<h3 data-i18n="banner.horizontal">Horizontal Banner</h3>
-				<div class="selector-row">
-					<select class="template-select" data-kind="banner-horizontal"></select>
-					<button class="save-btn" data-kind="banner-horizontal" data-i18n="btn.save" disabled="">Save</button>
-				</div>
-				<div class="preview-wrap">
-					<iframe class="preview-frame" data-kind="banner-horizontal"></iframe>
-				</div>
-				<div class="saved-toast" data-kind="banner-horizontal" data-i18n="btn.saved">Saved.</div>
-				<div class="url-box">
-					<code>http://127.0.0.1:8765/active/banner-horizontal</code>
-					<button data-url="http://127.0.0.1:8765/active/banner-horizontal" data-i18n="btn.copy">Copy</button>
-				</div>
-
-				<h3 style="margin-top: 24px;" data-i18n="banner.vertical">Vertical Banner</h3>
+				<h3 style="margin-top: 24px;" data-i18n="banner.vertical">Chat Scroll</h3>
 				<div class="selector-row">
 					<select class="template-select" data-kind="banner-vertical"></select>
 					<button class="save-btn" data-kind="banner-vertical" data-i18n="btn.save" disabled="">Save</button>
@@ -150,6 +136,20 @@
 				<div class="url-box">
 					<code>http://127.0.0.1:8765/active/banner-vertical</code>
 					<button data-url="http://127.0.0.1:8765/active/banner-vertical" data-i18n="btn.copy">Copy</button>
+				</div>
+
+				<h3 data-i18n="banner.horizontal">Donation Banner</h3>
+				<div class="selector-row">
+					<select class="template-select" data-kind="banner-horizontal"></select>
+					<button class="save-btn" data-kind="banner-horizontal" data-i18n="btn.save" disabled="">Save</button>
+				</div>
+				<div class="preview-wrap">
+					<iframe class="preview-frame" data-kind="banner-horizontal"></iframe>
+				</div>
+				<div class="saved-toast" data-kind="banner-horizontal" data-i18n="btn.saved">Saved.</div>
+				<div class="url-box">
+					<code>http://127.0.0.1:8765/active/banner-horizontal</code>
+					<button data-url="http://127.0.0.1:8765/active/banner-horizontal" data-i18n="btn.copy">Copy</button>
 				</div>
 			</div>
 
@@ -165,20 +165,32 @@
 
 				<label for="refresh-min" data-i18n="config.refresh_min">Refresh every (minutes)</label>
 				<input type="number" id="refresh-min" value="10" min="1" max="120" style="width: 100%; padding: 8px 10px; background: #232329; border: 1px solid #33333d; color: #e8e8e8; border-radius: 4px; margin-bottom: 14px; font-family: inherit;">
-					<h3>YouTube Chat</h3>
-					<label style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
-						<input type="checkbox" id="yt-enabled">
-						<span>Enable chat</span>
-					</label>
-					<label for="yt-channel">Video ID, channel handle, or URL</label>
-					<div class="config-row">
-						<input type="text" id="yt-channel" placeholder="FzY7_yC8Eys or @channel">
-					</div>
+					
 					<h3 data-i18n="config.lang_title">Interface Language</h3>
 					<select id="lang" style="width: 100%; padding: 8px 10px; background: #232329; border: 1px solid #33333d; color: #e8e8e8; border-radius: 4px; margin-bottom: 14px; font-family: inherit;">
 						<option value="en">English</option>
 						<option value="ru">Русский</option>
 					</select>
+				
+					<h3 data-i18n="yt_chat">YouTube Chat</h3>
+					<label style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+						<input type="checkbox" id="yt-enabled">
+						<span data-i18n="enable_yt_chat">Enable chat</span>
+					</label>
+					<label for="yt-channel" data-i18n="yt_channel">Stream ID or Channel ID</label>
+					<div class="config-row">
+						<input type="text" id="yt-channel" placeholder="STREAM ID or CHANNEL ID">
+					</div>
+
+					<h3 data-i18n="tw_chat">Twitch Chat</h3>
+					<label style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+						<input type="checkbox" id="tw-enabled">
+						<span data-i18n="enable_tw_chat">Enable chat</span>
+					</label>
+					<label for="tw-channel" data-i18n="tw_channel">Channel name</label>
+					<div class="config-row">
+						<input type="text" id="tw-channel" placeholder="Channel name">
+					</div>
 
 					<button class="save-btn" id="save-config" style="width: 100%;" data-i18n="config.save_btn">Save settings</button>
 					<div class="result" id="save-result"></div>

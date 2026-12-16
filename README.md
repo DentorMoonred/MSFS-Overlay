@@ -14,7 +14,7 @@ A lightweight, customizable streaming overlay suite for **Microsoft Flight Simul
 
 ## Quick Start (Installation)
 
-1. Go to the [**MSFS Overlay Releases**](https://github.com/DentorMoonred/MSFS-Overlay/releases) page and download the latest **v0.2.1** Windows installer.
+1. Go to the [**MSFS Overlay Releases**](https://github.com/DentorMoonred/MSFS-Overlay/releases) page and download the latest Windows installer.
 2. Run the installer and launch **MSFS Overlay**.
 3. Open **Settings** to configure your **SimBrief Username/Pilot ID**, **YouTube Stream ID**, and overlay options.
 4. In **OBS Studio**, add a new **Browser Source** (`+` -> *Browser*), paste the overlay URL provided by the app, and set the canvas resolution (e.g., `1920x1080` or `2560x1080`).
@@ -30,6 +30,7 @@ The backend and local server are organized as a Rust workspace:
 - `crates/source-simconnect` — Native MSFS SimConnect telemetry integration
 - `crates/source-simbrief` — SimBrief OFP flight plan fetcher
 - `crates/source-youtube` — Live YouTube chat stream reader
+- `crates/source-twitch` — Live Twitch chat stream reader
 - `crates/template-registry` — Custom overlay template manager
 
 ## Building from Source

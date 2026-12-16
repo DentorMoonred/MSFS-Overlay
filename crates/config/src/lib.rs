@@ -12,19 +12,23 @@ pub struct Settings {
     pub active: HashMap<String, String>,
     #[serde(default = "default_language")]
     pub language: String,
-    /// active skin ID (e.g., "dentor-default").
     /// None = first run or old version of settings.json, will be migrated in main.rs.
     #[serde(default)]
     pub skin: Option<String>,
     // YouTube settings
     #[serde(default)]
     pub youtube: YoutubeSettings,
+    /// Twitch settings
+    #[serde(default)]
+    pub twitch: TwitchSettings,
 }
 
+/// Language Options (Default LANG)
 fn default_language() -> String {
     "en".to_string()
 }
 
+/// SimBrief
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SimBriefSettings {
     pub pilot_id: Option<String>,
@@ -49,7 +53,7 @@ pub struct SimConnectSettings {
     pub update_interval_ms: u32,
 }
 
-/// YouTube settings
+/// YouTube
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct YoutubeSettings {
     pub enabled: bool,
@@ -67,6 +71,23 @@ impl Default for YoutubeSettings {
     }
 }
 
+/// Twitch
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TwitchSettings {
+    pub enabled: bool,
+    pub channel: Option<String>,
+}
+
+impl Default for TwitchSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            channel: None,
+        }
+    }
+}
+
+/// SimConnect
 impl Default for SimConnectSettings {
     fn default() -> Self {
         Self { update_interval_ms: 500 }

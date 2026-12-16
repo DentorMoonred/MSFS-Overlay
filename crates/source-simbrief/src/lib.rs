@@ -15,12 +15,28 @@ static HTTP_CLIENT: Lazy<Client> = Lazy::new(|| {
 });
 
 #[derive(Debug, Deserialize)]
+struct SimBriefNavlog {
+    #[serde(default)]
+    fix: Vec<SimBriefWaypoint>,
+}
+
+#[derive(Debug, Deserialize)]
+struct SimBriefWaypoint {
+    ident: Option<String>,
+    #[serde(default, deserialize_with = "deserialize_optional_f64_from_string")]
+    pos_lat: Option<f64>,
+    #[serde(default, deserialize_with = "deserialize_optional_f64_from_string")]
+    pos_long: Option<f64>,
+}
+
+#[derive(Debug, Deserialize)]
 struct SimBriefResponse {
     origin: SimBriefAirport,
     destination: SimBriefAirport,
     aircraft: SimBriefAircraft,
     general: SimBriefGeneral,
     atc: Option<SimBriefAtc>,
+    navlog: Option<SimBriefNavlog>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
@@ -206,5 +222,22 @@ pub async fn fetch_plan(pilot_id: &str) -> Result<FlightPlanInfo, String> {
         destination_taf: parsed.destination.taf,
         destination_metar_category: parsed.destination.metar_category,
         destination_atis: format_atis(parsed.destination.atis.as_ref()),
-    })
+        waypoints: parsed.navlog
+            .map(|n| n.fix)
+            .unwrap_or_default()
+            .into_iter()
+            .filter_map(|w| {
+                let ident = w.ident.unwrap_or_default();
+                let lat = w.pos_lat?;
+                let lon = w.pos_long?;
+                if ident.is_empty() { return None; }
+                Some(overlay_core::Waypoint {
+                    ident,
+                    lat,
+                    lon,
+                    kind: None,
+                })
+            })
+            .collect(),
+        })
 }

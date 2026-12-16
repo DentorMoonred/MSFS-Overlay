@@ -224,6 +224,8 @@ fn handle_event(event: ChatEvent, tx: &broadcast::Sender<OverlayMessage>) {
                 avatar_url: pick_avatar(&author.avatars),
                 badges: map_badges(&author.badges),
                 superchat_color,
+                author_color: None,
+                platform: Some("youtube".to_string()),
             };
             let _ = tx.send(OverlayMessage::Chat(msg));
         }
@@ -243,6 +245,8 @@ fn handle_event(event: ChatEvent, tx: &broadcast::Sender<OverlayMessage>) {
                 avatar_url: pick_avatar(&user.avatars),
                 badges: map_badges(&user.badges),
                 superchat_color: None,
+                author_color: None,
+                platform: Some("youtube".to_string()),
             };
             let _ = tx.send(OverlayMessage::Chat(msg));
         }
@@ -262,6 +266,8 @@ fn handle_event(event: ChatEvent, tx: &broadcast::Sender<OverlayMessage>) {
                 avatar_url: pick_avatar(&gifter.avatars),
                 badges: map_badges(&gifter.badges),
                 superchat_color: None,
+                author_color: None,
+                platform: Some("youtube".to_string()),
             };
             let _ = tx.send(OverlayMessage::Chat(msg));
         }

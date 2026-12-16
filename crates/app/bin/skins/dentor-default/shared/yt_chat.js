@@ -10,7 +10,7 @@ const YOUTUBE_ROLE_COLORS = {
   OWNER: '#ffd600',      // Yellow badge/accent for channel owner
   MODERATOR: '#5e84f1',  // Blue color for YouTube moderator
   VERIFIED: '#aaaaaa',   // Light gray for verified users
-  MEMBER: '#2ba640',     // Brand green for YouTube member`
+  MEMBER: '#2ba640',     // Brand green for YouTube member
 };
 
 // The container for chat messages
@@ -19,8 +19,12 @@ let pendingBatch = [];
 let isProcessingBatch = false;
 
 function escapeHtml(s) {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-          .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  return String(s)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 // Normalize a hex color string to the format "#RRGGBB" or "#RRGGBBAA".
@@ -50,14 +54,6 @@ function getBadgeInfo(badge) {
   };
 }
 
-// Get the label for a badge, regardless of whether it's a string or an object.
-function getBadgeLabel(badge) {
-  if (typeof badge === 'string') return badge;
-  if (!badge || typeof badge !== 'object') return '';
-  return String(badge.label || badge.name || badge.kind || badge.role || '');
-}
-
-// Streaming chat messages are handled in batches to avoid overwhelming the overlay with too many messages at once. Each message is added to a queue and processed one by one with a small delay between them. This ensures that the chat appears smoothly and doesn't flood the screen with multiple messages at once.
 function addMessage(msg) {
   const isSuperchat = Boolean(msg.is_superchat);
 
@@ -70,23 +66,31 @@ function addMessage(msg) {
 
   const upperLabels = parsedBadges.map(b => b.label.toUpperCase());
 
-  // Определяем роль и цвет имени как на YouTube
-  let role = 'default';
-  if (upperLabels.includes('OWNER')) {
-    role = 'owner';
-    el.classList.add('owner');
-  } else if (upperLabels.includes('MODERATOR')) {
-    role = 'moderator';
-    el.classList.add('moderator');
-  } else if (msg.is_member || upperLabels.some(l => l.includes('MEMBER'))) {
-    role = 'member';
-    el.classList.add('member');
-  } else if (upperLabels.includes('VERIFIED')) {
-    role = 'verified';
-    el.classList.add('verified');
+  // Platform detection — from the ChatMessage.platform field
+  const isTwitch = msg.platform === 'twitch';
+  if (isTwitch) {
+    el.classList.add('platform-twitch');
   }
 
-  // Значки: картинка или текстовый фолбэк
+  // Role-based classes only for YouTube (Twitch uses author_color, not roles)
+  let role = 'default';
+  if (!isTwitch) {
+    if (upperLabels.includes('OWNER')) {
+      role = 'owner';
+      el.classList.add('owner');
+    } else if (upperLabels.includes('MODERATOR')) {
+      role = 'moderator';
+      el.classList.add('moderator');
+    } else if (msg.is_member || upperLabels.some(l => l.includes('MEMBER'))) {
+      role = 'member';
+      el.classList.add('member');
+    } else if (upperLabels.includes('VERIFIED')) {
+      role = 'verified';
+      el.classList.add('verified');
+    }
+  }
+
+  // Signs: picture or text fallback
   const badgesHtml = parsedBadges
     .map(b => {
       const safeLabel = escapeHtml(b.label);
@@ -105,11 +109,15 @@ function addMessage(msg) {
     ? `<img class="chat-avatar" src="${escapeHtml(msg.avatar_url)}" alt="" referrerpolicy="no-referrer">`
     : '<span class="chat-avatar chat-avatar-placeholder"></span>';
 
-  const authorColor =
-    role === 'owner'     ? YOUTUBE_ROLE_COLORS.OWNER :
-    role === 'moderator' ? YOUTUBE_ROLE_COLORS.MODERATOR :
-    role === 'member'    ? YOUTUBE_ROLE_COLORS.MEMBER :
-    role === 'verified'  ? YOUTUBE_ROLE_COLORS.VERIFIED : '';
+  // Nickname color priority:
+  // - Twitch: only author_color from Twitch (display_color). No role fallback.
+  // - YouTube: author_color (always null) → role-based YouTube palette.
+  const authorColor = isTwitch
+    ? (msg.author_color || '')
+    : (role === 'owner'     ? YOUTUBE_ROLE_COLORS.OWNER :
+       role === 'moderator' ? YOUTUBE_ROLE_COLORS.MODERATOR :
+       role === 'member'    ? YOUTUBE_ROLE_COLORS.MEMBER :
+       role === 'verified'  ? YOUTUBE_ROLE_COLORS.VERIFIED : '');
 
   const amountRaw = String(msg.superchat_amount || msg.amount || '').trim();
   const amountHtml = isSuperchat && amountRaw
@@ -122,8 +130,6 @@ function addMessage(msg) {
       msg.superchat_color || msg.sc_color || msg.header_color
     );
     el.style.setProperty('--sc-color', scColor);
-    // В шапке суперчата имя хорошо читается тёмным или светлым в зависимости от тира;
-    // если не задан свой цвет, берём тёмный поверх яркой плашки тира
     const scAuthorColor = msg.sc_author_color || '#111111';
     authorStyle = ` style="color: ${escapeHtml(scAuthorColor)};"`;
   } else if (authorColor) {
@@ -170,7 +176,11 @@ async function processBatch() {
   isProcessingBatch = true;
   while (pendingBatch.length > 0) {
     const msg = pendingBatch.shift();
-    addMessage(msg);
+    try {
+      addMessage(msg);
+    } catch (e) {
+      console.error('Failed to render chat message:', e, msg);
+    }
     await new Promise(r => setTimeout(r, STAGGER_MS));
   }
   isProcessingBatch = false;
