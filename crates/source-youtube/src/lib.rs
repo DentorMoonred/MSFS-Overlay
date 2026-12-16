@@ -46,32 +46,162 @@ impl Response for ReqwestResponse {
 }
 
 // ── Channel → video ID ────────────────────────────────────
+use once_cell::sync::Lazy;
+use std::collections::HashMap;
+use std::sync::Mutex;
+
+// Cache: handle → UC... channel ID (or None if resolution failed)
+static HANDLE_CACHE: Lazy<Mutex<HashMap<String, Option<String>>>> =
+    Lazy::new(|| Mutex::new(HashMap::new()));
+
+/// Resolves a YouTube @handle to a UC... channel ID by fetching
+/// the public channel page and extracting the channel's own externalId.
+async fn resolve_handle_to_channel_id(handle: &str) -> Result<String, String> {
+    let clean = handle.trim().trim_start_matches('@');
+    if clean.is_empty() {
+        return Err("Empty handle".to_string());
+    }
+
+    if let Some(cached) = HANDLE_CACHE.lock().unwrap().get(clean).cloned() {
+        return cached.ok_or_else(|| format!("Handle @{} not found", clean));
+    }
+
+    let url = format!("https://www.youtube.com/@{}", clean);
+    let client = reqwest::Client::builder()
+        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    let html = client
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| format!("Request failed: {e}"))?
+        .text()
+        .await
+        .map_err(|e| format!("Read failed: {e}"))?;
+
+    let channel_id = extract_channel_id_from_html(&html);
+
+    HANDLE_CACHE
+        .lock()
+        .unwrap()
+        .insert(clean.to_string(), channel_id.clone());
+
+    channel_id.ok_or_else(|| format!("Could not find channel ID for @{}", clean))
+}
+
+/// Extracts the channel's own UC... ID from YouTube channel page HTML.
+/// Priority: externalId > itemprop="identifier" > first channelId fallback.
+fn extract_channel_id_from_html(html: &str) -> Option<String> {
+    // Pattern 1: "externalId":"UC..."
+    if let Some(pos) = html.find("\"externalId\":\"") {
+        let rest = &html[pos + "\"externalId\":\"".len()..];
+        if let Some(end) = rest.find('"') {
+            let id = &rest[..end];
+            if id.starts_with("UC") && id.len() == 24 {
+                return Some(id.to_string());
+            }
+        }
+    }
+
+    // Pattern 2: itemprop="identifier" content="UC..."
+    if let Some(pos) = html.find("itemprop=\"identifier\" content=\"") {
+        let rest = &html[pos + "itemprop=\"identifier\" content=\"".len()..];
+        if let Some(end) = rest.find('"') {
+            let id = &rest[..end];
+            if id.starts_with("UC") && id.len() == 24 {
+                return Some(id.to_string());
+            }
+        }
+    }
+
+    // Fallback: first "channelId":"UC..." (may be a featured channel, but better than nothing)
+    if let Some(pos) = html.find("\"channelId\":\"") {
+        let rest = &html[pos + "\"channelId\":\"".len()..];
+        if let Some(end) = rest.find('"') {
+            let id = &rest[..end];
+            if id.starts_with("UC") && id.len() == 24 {
+                return Some(id.to_string());
+            }
+        }
+    }
+
+    None
+}
+
+/// Queries a UC... channel ID for an active live stream and returns its video ID.
+async fn resolve_channel_to_video<E: RequestExecutor>(
+    client: &Client<E>,
+    channel_id: &str,
+) -> Result<String, String> {
+    println!("[YouTube] Querying channel streams: {channel_id}");
+    let streams = query_channel(channel_id, client)
+        .await
+        .map_err(|e| format!("query_channel: {e}"))?;
+
+    for s in streams {
+        if matches!(s.status(), StreamStatus::Live) {
+            println!("[YouTube] Found live: {} ({})", s.id(), s.title());
+            return Ok(s.id().to_string());
+        }
+    }
+    Err("No active live stream on this channel".to_string())
+}
+
+/// Resolves user input to an 11-char video ID.
+/// - 11-char ASCII → assumed video ID
+/// - @handle → resolve channel ID from HTML, then query live stream
+/// - UC... (24 chars) → query live stream directly
+/// - youtube.com URL → extract handle/ID and resolve
 async fn resolve_video_id<E: RequestExecutor>(
     client: &Client<E>,
     input: &str,
 ) -> Result<String, String> {
     let input = input.trim();
 
+    // Already a video ID
     if input.len() == 11 && input.is_ascii() {
         return Ok(input.to_string());
     }
 
+    // Handle: @username
+    if input.starts_with('@') {
+        let channel_id = resolve_handle_to_channel_id(input).await?;
+        return resolve_channel_to_video(client, &channel_id).await;
+    }
+
+    // Channel ID (UC + 22 chars = 24 total)
     if input.starts_with("UC") && input.len() == 24 {
-        println!("[YouTube] Resolving channel: {input}");
-        let streams = query_channel(input, client)
-            .await
-            .map_err(|e| format!("query_channel: {e}"))?;
-        for s in streams {
-            if matches!(s.status(), StreamStatus::Live) {
-                println!("[YouTube] Found live: {} ({})", s.id(), s.title());
-                return Ok(s.id().to_string());
+        return resolve_channel_to_video(client, input).await;
+    }
+
+    // URL
+    if input.contains("youtube.com") {
+        // Try @handle inside URL
+        if let Some(pos) = input.find("/@") {
+            let rest = &input[pos..];
+            if let Some(end) = rest.find(|c| c == '/' || c == '?' || c == '&' || c == '#') {
+                let handle = &rest[..end];
+                let channel_id = resolve_handle_to_channel_id(handle).await?;
+                return resolve_channel_to_video(client, &channel_id).await;
             }
         }
-        return Err("No active live stream on this channel".to_string());
+        // Try /channel/UC...
+        if let Some(pos) = input.find("/channel/") {
+            let rest = &input[pos + "/channel/".len()..];
+            if let Some(end) = rest.find(|c| c == '/' || c == '?' || c == '&' || c == '#') {
+                let channel_id = &rest[..end];
+                if channel_id.starts_with("UC") && channel_id.len() == 24 {
+                    return resolve_channel_to_video(client, channel_id).await;
+                }
+            }
+        }
     }
 
     Err(format!(
-        "Expected video ID (11 chars) or UC... channel ID (24 chars), got: {input}"
+        "Invalid input (expected video ID, @handle, UC... channel ID, or youtube.com URL): {input}"
     ))
 }
 

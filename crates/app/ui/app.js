@@ -1,3 +1,10 @@
+// Disable browser context menu outside of input fields.
+// Inputs, textareas, and contenteditable keep the native menu (for Paste / Copy).
+document.addEventListener('contextmenu', (e) => {
+    if (e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    e.preventDefault();
+});
+
 const { invoke } = window.__TAURI__.core;
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => document.querySelectorAll(s);
@@ -118,7 +125,7 @@ async function initTemplates() {
         document.getElementById('yt-enabled').checked = settings.youtube.enabled;
         document.getElementById('yt-channel').value = settings.youtube.channel || '';
     }
-    
+
     if (settings.twitch) {
         document.getElementById('tw-enabled').checked = Boolean(settings.twitch.enabled);
         document.getElementById('tw-channel').value = settings.twitch.channel || '';
