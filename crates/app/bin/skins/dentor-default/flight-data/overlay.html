@@ -75,7 +75,7 @@
   <div class="topbar-wrapper">
 
     <div class="topbar">
-
+      <!-- LEFT WING -->
       <div class="wing left">
         <!-- <span class="deco"></span> -->
         <div class="compass">
@@ -84,8 +84,7 @@
               <line id="ct-minor" x1="18" y1="1.5" x2="18" y2="4"/>
               <line id="ct-major" x1="18" y1="1.5" x2="18" y2="6.5"/>
             </defs>
-
-            <!-- 20 минорных рисок через 15°, кроме кардиналов 0/90/180/270 -->
+            <!-- 20 minor mark each 15° except cardinals 0/90/180/270 -->
             <g stroke="var(--text-muted)" stroke-width="0.7" stroke-linecap="round">
               <use href="#ct-minor" transform="rotate(15  18 18)"/>
               <use href="#ct-minor" transform="rotate(30  18 18)"/>
@@ -108,65 +107,54 @@
               <use href="#ct-minor" transform="rotate(330 18 18)"/>
               <use href="#ct-minor" transform="rotate(345 18 18)"/>
             </g>
-
-            <!-- Север — акцентом -->
+            <!-- North -->
             <g stroke="var(--service-info)" stroke-width="0.8" stroke-linecap="round">
               <use href="#ct-major" transform="rotate(0 18 18)"/>
             </g>
-
-            <!-- E / S / W — обычные кардиналы -->
+            <!-- E / S / W — common cardinals -->
             <g stroke="var(--text)" stroke-width="0.8" stroke-linecap="round">
               <use href="#ct-major" transform="rotate(90  18 18)"/>
               <use href="#ct-major" transform="rotate(180 18 18)"/>
               <use href="#ct-major" transform="rotate(270 18 18)"/>
             </g>
-
-            <!-- Стрелка: Delta-style с V-выемкой. Вращается из JS -->
+            <!-- Arrow: Delta-style with V-notch -->
             <g class="compass-arrow" id="compass-arrow">
               <polygon points="18,7.5 13.5,28 18,23.5 22.5,28" fill="var(--text)"/>
             </g>
           </svg>
         </div>
         <span class="pair"><span class="label">HDG</span><span class="value" id="hdg">---</span>&deg;</span>
-        <span class="filler"></span>
         <span class="pair"><span class="label">IAS</span><span class="value" id="ias">---</span><span class="postfix">kt</span></span>
         <span class="pair"><span class="label">GS</span><span class="value" id="gs">---</span><span class="postfix">kt</span></span>
-        <span class="filler"></span>
         <span class="pair"><span class="label">VS</span><span class="value" id="vs">---</span><span class="postfix">fpm</span></span>
         <span class="pair"><span class="label">ALT</span><span class="value" id="alt">---</span><span class="postfix">ft</span></span>
       </div>
-
+      <!-- RIGHT WING -->
       <div class="wing right">
         <span class="pair"><span class="label">DIST</span><span class="value" id="dist">---</span><span class="postfix">nm</span></span>
         <span class="pair"><span class="label">ETE</span><span class="value" id="ete">--:--</span></span>
-        <span class="filler"></span>
         <span class="pair"><span class="label">ACFT</span><span class="value strong" id="aircraft">---</span></span>
-        <span class="filler muted"></span>
         <span class="pair"><span class="label">CS</span><span class="value strong" id="callsign">---</span></span>
-        <span class="filler muted"></span>
         <span class="pair"><span class="label">REG</span><span class="value strong" id="reg">---</span></span>
         <span class="phase-value" id="phase">---</span>
         <span class="deco"></span>
         <div class="message" id="message"></div>
       </div>
-
+      <!-- CENTER PLATE -->
       <div class="center-plate">
         <span class="departure"><span class="label">DEP</span><span class="plate-value" id="origin">----</span></span>
         <span class="plate-arrow">✈</span>
         <span class="arrival"><span class="plate-value" id="destination">----</span><span class="label">ARR</span></span>
       </div>
     </div>
-
+    <!-- PROGESS BAR -->
     <div class="progress">
       <div class="progress-fill" id="progress-fill"></div>
     </div>
-
   </div>
-
-  <!-- <div class="message" id="message">DEPARTURE</div> -->
 
   <!-- OVERLAY FLESH AND BONES -->
   <script src="/bin/shared/ws-client.js"></script>
-  <script src="./script.js"></script>
+  <script src="/bin/shared/flight-data.js"></script>
 </body>
 </html>

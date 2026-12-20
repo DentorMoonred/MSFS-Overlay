@@ -1,103 +1,112 @@
 <!DOCTYPE html>
 <html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <link rel="stylesheet" href="https://googleapis.com">
-        <link rel="stylesheet" href="../shared/theme.css">
-        <link rel="stylesheet" href="./style.css">
-    </head>
-    <body>
-        <div class="stage">
-            <div class="pulse"></div>
-            <h1 class="title">SEE YOU NEXT TIME</h1>
-            <div class="subtitle">
-                <p>Thank you for flying with us today. The aircraft is parked at the gate, engines are shut down, and this broadcast has concluded.</p>
-            </div>
+<head>
+    <meta charset="UTF-8">
+    <link rel="stylesheet" href="https://googleapis.com">
+    <link rel="stylesheet" href="../shared/theme.css">
+    <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+    <div class="stage">
+        <div class="pulse"></div>
+        <h1 class="title">SEE YOU NEXT TIME</h1>
+        <div class="subtitle">
+            <p>Thank you for flying with us today. The aircraft is parked at the gate,
+                engines are shut down, and this broadcast has concluded.</p>
+        </div>
 
-            <div class="welcome-board">
-                <div class="board-header">
-                    <div class="card-container">
-                        <span class="card-item" id="flap-o1">-</span>
-                        <span class="card-item" id="flap-o2">-</span>
-                        <span class="card-item" id="flap-o3">-</span>
-                        <span class="card-item" id="flap-o4">-</span>
-                        <span class="card-item flap-sep">-</span>
-                        <span class="card-item" id="flap-d1">-</span>
-                        <span class="card-item" id="flap-d2">-</span>
-                        <span class="card-item" id="flap-d3">-</span>
-                        <span class="card-item" id="flap-d4">-</span>
+        <div class="welcome-board">
+            <div class="board-header">
+                <div class="card-container">
+                    <span class="card-item" id="flap-o1">-</span>
+                    <span class="card-item" id="flap-o2">-</span>
+                    <span class="card-item" id="flap-o3">-</span>
+                    <span class="card-item" id="flap-o4">-</span>
+                    <span class="card-item flap-sep">-</span>
+                    <span class="card-item" id="flap-d1">-</span>
+                    <span class="card-item" id="flap-d2">-</span>
+                    <span class="card-item" id="flap-d3">-</span>
+                    <span class="card-item" id="flap-d4">-</span>
+                </div>
+            </div>
+        </div>
+
+        <div id="wx-panel" class="wx-grid">
+            <!-- DEPARTURE -->
+            <div class="wx-col">
+                <div id="wx-orig-metar-box" class="wx-box" data-empty="1">
+                    <div class="wx-head">
+                        <span class="wx-label">DEP METAR</span>
+                        <div class="wx-badges">
+                            <span class="wx-rules">IFR</span>
+                            <span id="orig-wx-cat" class="wx-cat" hidden="hidden"></span>
+                        </div>
                     </div>
+                    <div id="orig-metar" class="wx-line" hidden="hidden"></div>
+                </div>
+
+                <div id="wx-orig-taf-box" class="wx-box" data-empty="1">
+                    <div class="wx-head">
+                        <span class="wx-label">DEP TAF</span>
+                    </div>
+                    <div id="orig-taf" class="wx-line" hidden="hidden"></div>
                 </div>
             </div>
 
-            <div id="wx-panel" class="wx-grid">
-                <!-- Левая колонка: ВЫЛЕТ -->
-                <div class="wx-col">
-                    <div id="wx-orig-metar-box" class="wx-box" data-empty="1">
-                        <div class="wx-head">
-                            <span class="wx-label">DEP METAR</span>
-                            <div class="wx-badges">
-                                <span class="wx-rules">IFR</span>
-                                <span id="orig-wx-cat" class="wx-cat" hidden></span>
-                            </div>
+            <!-- ARRIVAL -->
+            <div class="wx-col">
+                <div id="wx-dest-metar-box" class="wx-box" data-empty="1">
+                    <div class="wx-head">
+                        <span class="wx-label">ARR METAR</span>
+                        <div class="wx-badges">
+                            <span class="wx-rules">IFR</span>
+                            <span id="dest-wx-cat" class="wx-cat" hidden="hidden"></span>
                         </div>
-                        <div id="orig-metar" class="wx-line" hidden></div>
                     </div>
-
-                    <div id="wx-orig-taf-box" class="wx-box" data-empty="1">
-                        <div class="wx-head">
-                            <span class="wx-label">DEP TAF</span>
-                        </div>
-                        <div id="orig-taf" class="wx-line" hidden></div>
-                    </div>
+                    <div id="dest-metar" class="wx-line" hidden="hidden"></div>
                 </div>
 
-                <!-- Правая колонка: ПРИЛЁТ -->
-                <div class="wx-col">
-                    <div id="wx-dest-metar-box" class="wx-box" data-empty="1">
-                        <div class="wx-head">
-                            <span class="wx-label">ARR METAR</span>
-                            <div class="wx-badges">
-                                <span class="wx-rules">IFR</span>
-                                <span id="dest-wx-cat" class="wx-cat" hidden></span>
-                            </div>
-                        </div>
-                        <div id="dest-metar" class="wx-line" hidden></div>
+                <div id="wx-dest-taf-box" class="wx-box" data-empty="1">
+                    <div class="wx-head">
+                        <span class="wx-label">ARR TAF</span>
                     </div>
-
-                    <div id="wx-dest-taf-box" class="wx-box" data-empty="1">
-                        <div class="wx-head">
-                            <span class="wx-label">ARR TAF</span>
-                        </div>
-                        <div id="dest-taf" class="wx-line" hidden></div>
-                    </div>
+                    <div id="dest-taf" class="wx-line" hidden="hidden"></div>
                 </div>
             </div>
-
-        <div class="live-icon">
-            <span class="live-text">LIVE</span>
-            <span class="heartbeat"></span>
         </div>
 
         <div class="board-footer">
             <div class="footer-links">
-                <div class="instagram si si-instagram"><span>instagram</span></div>
-                <div class="vkontake si si-vk"><span>vkontakte</span></div>
-                <div class="youtube si si-youtube"><span>youtube</span></div>
-                <div class="facebook si si-facebook"><span>facebook</span></div>
-                <div class="twitch si si-twitch"><span>twitch</span></div>
-                <div class="patreon si si-patreon"><span>patreon</span></div>
-                <div class="discord si si-discord"><span>discord</span></div>
-                <div class="tiktok si si-tiktok"><span>tiktok</span></div>
-                <div class="x-twitter si si-x"><span>x</span></div>
+                <div class="instagram si si-instagram">
+                    <span>instagram</span></div>
+                <div class="vkontake si si-vk">
+                    <span>vkontakte</span></div>
+                <div class="youtube si si-youtube">
+                    <span>youtube</span></div>
+                <div class="facebook si si-facebook">
+                    <span>facebook</span></div>
+                <div class="twitch si si-twitch">
+                    <span>twitch</span></div>
+                <div class="patreon si si-patreon">
+                    <span>patreon</span></div>
+                <div class="discord si si-discord">
+                    <span>discord</span></div>
+                <div class="tiktok si si-tiktok">
+                    <span>tiktok</span></div>
+                <div class="x-twitter si si-x">
+                    <span>x</span></div>
             </div>
             <div class="board-info">
                 <span class="board-info-label">NOTES:</span>
-                <span class="board-info-value">You are using the default skin. For custom skins, read the documentation. By the way, you can always switch to a different skin in the settings. To add a new skin, create a folder in the skins directory and place your files there. Just copy the files from the additional skins folder and modify them as needed.</span>
+                <span class="board-info-value">You are using the default skin. For custom skins,
+                    read the documentation. By the way, you can always switch to a different skin in
+                    the settings. To add a new skin, create a folder in the skins directory and
+                    place your files there. Just copy the files from the additional skins folder and
+                    modify them as needed.</span>
             </div>
         </div>
 
         <script src="/bin/shared/ws-client.js"></script>
-        <script src="./script.js"></script>
+        <script src="/bin/shared/metar-taf.js"></script>
     </body>
 </html>

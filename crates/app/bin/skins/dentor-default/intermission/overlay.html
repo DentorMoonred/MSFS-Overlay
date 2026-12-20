@@ -1,15 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
-    <head>
-        <meta charset="UTF-8">
-		<!-- Google API -->
-        <link rel="stylesheet" href="https://googleapis.com">
-		<!-- Essencials -->
-		<link rel="stylesheet" href="../shared/theme.css">
-		<link rel="stylesheet" href="./style.css">
-
-        <!-- Import element definition and auto-register -->
-        <script type="module" src="https://cdn.jsdelivr.net/npm/zero-md@3?register"></script>
+<head>
+    <meta charset="UTF-8">
+    <link rel="stylesheet" href="https://googleapis.com">
+    <link rel="stylesheet" href="../shared/theme.css">
+    <link rel="stylesheet" href="./style.css">
+    <!-- Import element definition and auto-register -->
+    <script type="module" src="https://cdn.jsdelivr.net/npm/zero-md@3?register"></script>
     </head>
     <body>
         <div class="stage">
@@ -44,39 +41,51 @@
             <span class="live-text">LIVE</span>
             <span class="heartbeat"></span>
         </div>
+        
         <!-- BOARD FOOTER -->
         <div class="board-footer">
             <div class="footer-links">
-                <!-- OVERLAY INFO -->
-                <div class="instagram si si-instagram"></div>
-                <div class="vkontake si si-vk"></div>
-                <div class="youtube si si-youtube"></div>
-                <div class="facebook si si-facebook"></div>
-                <div class="twitch si si-twitch"></div>
-                <div class="patreon si si-patreon"></div>
-                <div class="discord si si-discord"></div>
-                <div class="tiktok si si-tiktok"></div>
-                <div class="x-twitter si si-x"></div>
+                <div class="instagram si si-instagram">
+                    <span>instagram</span></div>
+                <div class="vkontake si si-vk">
+                    <span>vkontakte</span></div>
+                <div class="youtube si si-youtube">
+                    <span>youtube</span></div>
+                <div class="facebook si si-facebook">
+                    <span>facebook</span></div>
+                <div class="twitch si si-twitch">
+                    <span>twitch</span></div>
+                <div class="patreon si si-patreon">
+                    <span>patreon</span></div>
+                <div class="discord si si-discord">
+                    <span>discord</span></div>
+                <div class="tiktok si si-tiktok">
+                    <span>tiktok</span></div>
+                <div class="x-twitter si si-x">
+                    <span>x</span></div>
             </div>
-            <!-- VERSION INFO -->
             <div class="board-info">
-                <span class="board-info-label">Version:</span>
-                <span class="board-info-value">0.1</span>
+                <span class="board-info-label">NOTES:</span>
+                <span class="board-info-value">You are using the default skin. For custom skins,
+                    read the documentation. By the way, you can always switch to a different skin in
+                    the settings. To add a new skin, create a folder in the skins directory and
+                    place your files there. Just copy the files from the additional skins folder and
+                    modify them as needed.</span>
             </div>
         </div>
     </div>
 </div>
 <!-- Basics -->
 <script src="/bin/shared/ws-client.js"></script>
-<script src="routes-database.js"></script>
-<script src="active-rotation.js"></script>
-<script src="./script.js"></script>
-<script src="./rotation-controller.js"></script>
+<script src="../shared/routes-database.js"></script>
+<script src="../shared/active-rotation.js"></script>
+<script src="/bin/shared/metar-taf.js"></script>
+
 
 <!-- Processing -->
 <script>
     function initRotationOverlay() {
-        // Безопасно собираем данные из всех глобальных баз
+        // Global DB agregator
         const db = window.ROUTES_DB || {};
         const airlinesDb = window.AIRLINES_DB || {};
         const rotation = window.TODAY_ROTATION || [];
@@ -91,8 +100,7 @@
                 if (!routeData) 
                     return '';
                 
-                // Достаем данные компании из справочника по ключу (например, routeData.airline
-                // это "s7")
+                // Extract data by a key (for example, routeData.airline - "s7")
                 const airlineKey = routeData.airline;
                 const airlineData = airlinesDb[airlineKey] || {
                     name: airlineKey,
@@ -101,7 +109,7 @@
 
                 return `
           <div class="flight-card ${item.status}">
-            <!-- Апскрипт с иконкой и брендом -->
+            <!-- Upscript with barnd icon -->
             <div class="flight-meta-top">
               <span class="airline-info">
                 <i class="${airlineData.iconClass}"></i>
@@ -111,14 +119,14 @@
               <span class="f-std">STD ${item.std}</span>
             </div>
 
-            <!-- Главный доминантный блок: Маршрут -->
+            <!-- Route Main Block -->
             <div class="flight-route-main">
               <span class="f-dep">${routeData.origin.icao}</span>
               <span class="separator">➔</span>
               <span class="f-arr">${routeData.destination.icao}</span>
             </div>
 
-            <!-- Даунскрипт -->
+            <!-- Additional info -->
             <div class="flight-meta-bottom">
               <span class="f-acft">${routeData.aircraft}</span>
               <span class="f-cities">${routeData.origin.city} — ${routeData.destination.city}</span>

@@ -45,12 +45,15 @@ html, body {
   display: flex;
   align-items: center;
   height: 100%;
-  gap: 16px;
+  gap: 24px;
+  rule-width: 1px;
+  rule-style: solid;
+  rule-color: var(--border);
 }
 
 /* Left wing: skew the background so left edge slopes \ */
 .wing.left {
-  padding: 0 160px 0 0;
+  padding: 8px 160px 8px 0;
   justify-content: flex-start;
 }
 
@@ -63,8 +66,8 @@ html, body {
   background:
   linear-gradient(
     to right,
-    var(--bg) 0%,
-    var(--panel) 100%
+    rgba(0 0 0 / .75) 0%,
+    rgba(0 0 0 / .5) 100%
   );
   border-radius: 24px 0 0 24px;
   border-bottom: 1px solid var(--text-muted);
@@ -72,8 +75,11 @@ html, body {
 
 /* Right wing: skew the background so right edge slopes / */
 .wing.right {
-  padding: 0 0 0 160px;
+  padding: 8px 0 8px 160px;
   justify-content: flex-end;
+  rule-width: 1px;
+  rule-style: solid;
+  rule-color: var(--border);
 }
 
 .wing.right::after {
@@ -85,8 +91,8 @@ html, body {
   background:
     linear-gradient(
 	to left,
-    var(--bg) 0%,
-    var(--panel) 100%
+    rgba(0 0 0 / .75) 0%,
+    rgba(0 0 0 / .5) 100%
     );
 	border-radius: 0 24px 24px 0;
   border-bottom: 1px solid var(--text-muted);
@@ -196,7 +202,6 @@ html, body {
 
 .postfix {
   display: inline-flex;
-  /* min-width: 2ch; */
   text-align: left;
   font-family: var(--font-flex);
   font-weight: 200;
@@ -228,6 +233,7 @@ html, body {
   margin: 0 19px;
 }
 
+/* ── Phase Informer ── */
 .phase-value {
   font-family: var(--font-sans);
   font-size: 15px;
@@ -235,7 +241,6 @@ html, body {
   letter-spacing: 0.05em;
   color: var(--service-info);
   padding-left: 12px;
-  border-left: 1px solid var(--border);
   margin-left: 4px;
   white-space: nowrap;
   font-variation-settings:

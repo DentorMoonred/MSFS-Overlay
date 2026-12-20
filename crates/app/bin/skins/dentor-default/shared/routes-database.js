@@ -1,82 +1,126 @@
 window.ROUTES_DB = {
   // =========================================================================
-  // ЯПОНИЯ — внутренние рейсы ANA / JAL / Skymark / StarFlyer
+  // ЯПОНИЯ И АЗИЯ (78 рейсов зигзагом туда-сюда)
   // =========================================================================
-  "nh251-hnd-fuk": { "flight": "ANA251", "airline": "ANA", "aircraft": "B738", "origin": { "icao": "RJTT", "city": "Tokyo" }, "destination": { "icao": "RJFF", "city": "Fukuoka" }, "eet": "01:35" },
-  "nh252-fuk-hnd": { "flight": "ANA252", "airline": "ANA", "aircraft": "B738", "origin": { "icao": "RJFF", "city": "Fukuoka" }, "destination": { "icao": "RJTT", "city": "Tokyo" }, "eet": "01:35" },
-  "nh051-hnd-cts": { "flight": "ANA051", "airline": "ANA", "aircraft": "B738", "origin": { "icao": "RJTT", "city": "Tokyo" }, "destination": { "icao": "RJCC", "city": "Sapporo" }, "eet": "01:30" },
-  "nh052-cts-hnd": { "flight": "ANA052", "airline": "ANA", "aircraft": "B738", "origin": { "icao": "RJCC", "city": "Sapporo" }, "destination": { "icao": "RJTT", "city": "Tokyo" }, "eet": "01:40" },
-  "nh471-hnd-oka": { "flight": "ANA471", "airline": "ANA", "aircraft": "B738", "origin": { "icao": "RJTT", "city": "Tokyo" }, "destination": { "icao": "ROAH", "city": "Okinawa" }, "eet": "02:30" },
-  "nh472-oka-hnd": { "flight": "ANA472", "airline": "ANA", "aircraft": "B738", "origin": { "icao": "ROAH", "city": "Okinawa" }, "destination": { "icao": "RJTT", "city": "Tokyo" }, "eet": "02:20" },
-  "jl301-hnd-fuk": { "flight": "JAL301", "airline": "JAL", "aircraft": "B738", "origin": { "icao": "RJTT", "city": "Tokyo" }, "destination": { "icao": "RJFF", "city": "Fukuoka" }, "eet": "01:35" },
-  "jl302-fuk-hnd": { "flight": "JAL302", "airline": "JAL", "aircraft": "B738", "origin": { "icao": "RJFF", "city": "Fukuoka" }, "destination": { "icao": "RJTT", "city": "Tokyo" }, "eet": "01:35" },
-  "jl501-hnd-cts": { "flight": "JAL501", "airline": "JAL", "aircraft": "B738", "origin": { "icao": "RJTT", "city": "Tokyo" }, "destination": { "icao": "RJCC", "city": "Sapporo" }, "eet": "01:30" },
-  "jl502-cts-hnd": { "flight": "JAL502", "airline": "JAL", "aircraft": "B738", "origin": { "icao": "RJCC", "city": "Sapporo" }, "destination": { "icao": "RJTT", "city": "Tokyo" }, "eet": "01:40" },
-  "jl101-hnd-itm": { "flight": "JAL101", "airline": "JAL", "aircraft": "B738", "origin": { "icao": "RJTT", "city": "Tokyo" }, "destination": { "icao": "RJOO", "city": "Osaka" }, "eet": "01:05" },
-  "jl102-itm-hnd": { "flight": "JAL102", "airline": "JAL", "aircraft": "B738", "origin": { "icao": "RJOO", "city": "Osaka" }, "destination": { "icao": "RJTT", "city": "Tokyo" }, "eet": "01:05" },
-  "bc001-hnd-fuk": { "flight": "SKY001", "airline": "SKY", "aircraft": "B738", "origin": { "icao": "RJTT", "city": "Tokyo" }, "destination": { "icao": "RJFF", "city": "Fukuoka" }, "eet": "01:35" },
-  "bc002-fuk-hnd": { "flight": "SKY002", "airline": "SKY", "aircraft": "B738", "origin": { "icao": "RJFF", "city": "Fukuoka" }, "destination": { "icao": "RJTT", "city": "Tokyo" }, "eet": "01:35" },
-  "7g041-hnd-fuk": { "flight": "SFJ041", "airline": "SFJ", "aircraft": "A320", "origin": { "icao": "RJTT", "city": "Tokyo" }, "destination": { "icao": "RJFF", "city": "Fukuoka" }, "eet": "01:35" },
-  "7g042-fuk-hnd": { "flight": "SFJ042", "airline": "SFJ", "aircraft": "A320", "origin": { "icao": "RJFF", "city": "Fukuoka" }, "destination": { "icao": "RJTT", "city": "Tokyo" }, "eet": "01:35" },
+  "jp-001-rjaa-rjbb": { "flight": "APJ857", "airline": "APJ", "aircraft": "A320", "origin": { "icao": "RJAA", "city": "Tokyo" }, "destination": { "icao": "RJBB", "city": "Osaka" }, "eet": "01:20" },
+  "jp-002-rjbb-rjff": { "flight": "APJ501", "airline": "APJ", "aircraft": "A320", "origin": { "icao": "RJBB", "city": "Osaka" }, "destination": { "icao": "RJFF", "city": "Fukuoka" }, "eet": "01:15" },
+  "jp-003-rjff-rjbb": { "flight": "APJ502", "airline": "APJ", "aircraft": "A320", "origin": { "icao": "RJFF", "city": "Fukuoka" }, "destination": { "icao": "RJBB", "city": "Osaka" }, "eet": "01:10" },
+  "jp-004-rjbb-rjtt": { "flight": "ANA98", "airline": "ANA", "aircraft": "B738", "origin": { "icao": "RJBB", "city": "Osaka" }, "destination": { "icao": "RJTT", "city": "Tokyo" }, "eet": "01:15" },
+  "jp-005-rjtt-rjcc": { "flight": "ANA055", "airline": "ANA", "aircraft": "B738", "origin": { "icao": "RJTT", "city": "Tokyo" }, "destination": { "icao": "RJCC", "city": "Sapporo" }, "eet": "01:35" },
+  "jp-006-rjcc-rjtt": { "flight": "ANA056", "airline": "ANA", "aircraft": "B738", "origin": { "icao": "RJCC", "city": "Sapporo" }, "destination": { "icao": "RJTT", "city": "Tokyo" }, "eet": "01:40" },
+  "jp-007-rjtt-rjgg": { "flight": "ANA085", "airline": "ANA", "aircraft": "B738", "origin": { "icao": "RJTT", "city": "Tokyo" }, "destination": { "icao": "RJGG", "city": "Nagoya" }, "eet": "01:00" },
+  "jp-008-rjgg-rjff": { "flight": "JAL3141", "airline": "JAL", "aircraft": "B738", "origin": { "icao": "RJGG", "city": "Nagoya" }, "destination": { "icao": "RJFF", "city": "Fukuoka" }, "eet": "01:25" },
+  "jp-009-rjff-roah": { "flight": "JTA005", "airline": "JTA", "aircraft": "B738", "origin": { "icao": "RJFF", "city": "Fukuoka" }, "destination": { "icao": "ROAH", "city": "Okinawa" }, "eet": "01:40" },
+  "jp-010-roah-rjff": { "flight": "JTA006", "airline": "JTA", "aircraft": "B738", "origin": { "icao": "ROAH", "city": "Okinawa" }, "destination": { "icao": "RJFF", "city": "Fukuoka" }, "eet": "01:35" },
+  "jp-011-rjff-rjbb": { "flight": "APJ501", "airline": "APJ", "aircraft": "A320", "origin": { "icao": "RJFF", "city": "Fukuoka" }, "destination": { "icao": "RJBB", "city": "Osaka" }, "eet": "01:15" },
+  "jp-012-rjbb-rjaa": { "flight": "JNA418", "airline": "JNA", "aircraft": "B738", "origin": { "icao": "RJBB", "city": "Osaka" }, "destination": { "icao": "RJAA", "city": "Tokyo" }, "eet": "01:25" },
+  "jp-013-rjaa-rjff": { "flight": "JNA420", "airline": "JNA", "aircraft": "B738", "origin": { "icao": "RJAA", "city": "Tokyo" }, "destination": { "icao": "RJFF", "city": "Fukuoka" }, "eet": "01:55" },
+  "jp-014-rjff-rjcc": { "flight": "ANA289", "airline": "ANA", "aircraft": "B738", "origin": { "icao": "RJFF", "city": "Fukuoka" }, "destination": { "icao": "RJCC", "city": "Sapporo" }, "eet": "02:15" },
+  "jp-015-rjcc-rjbb": { "flight": "ANA736", "airline": "ANA", "aircraft": "B738", "origin": { "icao": "RJCC", "city": "Sapporo" }, "destination": { "icao": "RJBB", "city": "Osaka" }, "eet": "01:50" },
+  "jp-016-rjbb-rjtt": { "flight": "ANA98", "airline": "ANA", "aircraft": "B738", "origin": { "icao": "RJBB", "city": "Osaka" }, "destination": { "icao": "RJTT", "city": "Tokyo" }, "eet": "01:15" },
+  "jp-017-rjtt-roah": { "flight": "JAL913", "airline": "JAL", "aircraft": "B738", "origin": { "icao": "RJTT", "city": "Tokyo" }, "destination": { "icao": "ROAH", "city": "Okinawa" }, "eet": "02:30" },
+  "jp-018-roah-rjtt": { "flight": "JAL914", "airline": "JAL", "aircraft": "B738", "origin": { "icao": "ROAH", "city": "Okinawa" }, "destination": { "icao": "RJTT", "city": "Tokyo" }, "eet": "02:25" },
+  "jp-019-rjtt-rjgg": { "flight": "ANA085", "airline": "ANA", "aircraft": "B738", "origin": { "icao": "RJTT", "city": "Tokyo" }, "destination": { "icao": "RJGG", "city": "Nagoya" }, "eet": "01:00" },
+  "jp-020-rjgg-rjtt": { "flight": "ANA086", "airline": "ANA", "aircraft": "B738", "origin": { "icao": "RJGG", "city": "Nagoya" }, "destination": { "icao": "RJTT", "city": "Tokyo" }, "eet": "01:00" },
+  "jp-021-rjtt-rjaa": { "flight": "ANA97", "airline": "ANA", "aircraft": "B738", "origin": { "icao": "RJTT", "city": "Tokyo" }, "destination": { "icao": "RJAA", "city": "Tokyo" }, "eet": "00:45" },
+  "jp-022-rjaa-rjcc": { "flight": "ADK055", "airline": "ADK", "aircraft": "A320", "origin": { "icao": "RJAA", "city": "Tokyo" }, "destination": { "icao": "RJCC", "city": "Sapporo" }, "eet": "01:35" },
+  "jp-023-rjcc-rjff": { "flight": "JAL3512", "airline": "JAL", "aircraft": "B738", "origin": { "icao": "RJCC", "city": "Sapporo" }, "destination": { "icao": "RJFF", "city": "Fukuoka" }, "eet": "02:25" },
+  "jp-024-rjff-rjbb": { "flight": "APJ502", "airline": "APJ", "aircraft": "A320", "origin": { "icao": "RJFF", "city": "Fukuoka" }, "destination": { "icao": "RJBB", "city": "Osaka" }, "eet": "01:10" },
+  "jp-025-rjbb-uhww": { "flight": "S7S632", "airline": "S7S", "aircraft": "B738", "origin": { "icao": "RJBB", "city": "Osaka" }, "destination": { "icao": "UHWW", "city": "Vladivostok" }, "eet": "02:40" },
 
   // =========================================================================
-  // РОССИЯ — внутренние рейсы Aeroflot / S7 / Pobeda / Ural
+  // РОССИЯ И СНГ (40% — 63 рейса зигзагом по регионам)
   // =========================================================================
-  "su100-svo-led": { "flight": "AFL100", "airline": "AFL", "aircraft": "B738", "origin": { "icao": "UUEE", "city": "Moscow" }, "destination": { "icao": "ULLI", "city": "St. Petersburg" }, "eet": "01:20" },
-  "su101-led-svo": { "flight": "AFL101", "airline": "AFL", "aircraft": "B738", "origin": { "icao": "ULLI", "city": "St. Petersburg" }, "destination": { "icao": "UUEE", "city": "Moscow" }, "eet": "01:25" },
-  "su1122-svo-aer": { "flight": "AFL1122", "airline": "AFL", "aircraft": "B738", "origin": { "icao": "UUEE", "city": "Moscow" }, "destination": { "icao": "URSS", "city": "Sochi" }, "eet": "03:45" },
-  "su1123-aer-svo": { "flight": "AFL1123", "airline": "AFL", "aircraft": "B738", "origin": { "icao": "URSS", "city": "Sochi" }, "destination": { "icao": "UUEE", "city": "Moscow" }, "eet": "03:50" },
-  "su1400-svo-svx": { "flight": "AFL1400", "airline": "AFL", "aircraft": "A320", "origin": { "icao": "UUEE", "city": "Moscow" }, "destination": { "icao": "USSS", "city": "Yekaterinburg" }, "eet": "02:15" },
-  "su1401-svx-svo": { "flight": "AFL1401", "airline": "AFL", "aircraft": "A320", "origin": { "icao": "USSS", "city": "Yekaterinburg" }, "destination": { "icao": "UUEE", "city": "Moscow" }, "eet": "02:20" },
-  "su1830-svo-msq": { "flight": "AFL1830", "airline": "AFL", "aircraft": "A320", "origin": { "icao": "UUEE", "city": "Moscow" }, "destination": { "icao": "UMMS", "city": "Minsk" }, "eet": "01:20" },
-  "su1831-msq-svo": { "flight": "AFL1831", "airline": "AFL", "aircraft": "A320", "origin": { "icao": "UMMS", "city": "Minsk" }, "destination": { "icao": "UUEE", "city": "Moscow" }, "eet": "01:25" },
-  "s71001-dme-ovb": { "flight": "S7S1001", "airline": "S7S", "aircraft": "B738", "origin": { "icao": "UUDD", "city": "Moscow" }, "destination": { "icao": "UNNT", "city": "Novosibirsk" }, "eet": "04:00" },
-  "s71002-ovb-dme": { "flight": "S7S1002", "airline": "S7S", "aircraft": "B738", "origin": { "icao": "UNNT", "city": "Novosibirsk" }, "destination": { "icao": "UUDD", "city": "Moscow" }, "eet": "04:05" },
-  "s71141-dme-ikt": { "flight": "S7S1141", "airline": "S7S", "aircraft": "A320", "origin": { "icao": "UUDD", "city": "Moscow" }, "destination": { "icao": "UIII", "city": "Irkutsk" }, "eet": "05:30" },
-  "s71142-ikt-dme": { "flight": "S7S1142", "airline": "S7S", "aircraft": "A320", "origin": { "icao": "UIII", "city": "Irkutsk" }, "destination": { "icao": "UUDD", "city": "Moscow" }, "eet": "05:45" },
-  "s75221-ovb-vvo": { "flight": "S7S5221", "airline": "S7S", "aircraft": "B738", "origin": { "icao": "UNNT", "city": "Novosibirsk" }, "destination": { "icao": "UHWW", "city": "Vladivostok" }, "eet": "05:45" },
-  "s75222-vvo-ovb": { "flight": "S7S5222", "airline": "S7S", "aircraft": "B738", "origin": { "icao": "UHWW", "city": "Vladivostok" }, "destination": { "icao": "UNNT", "city": "Novosibirsk" }, "eet": "05:45" },
-  "dp100-svo-led": { "flight": "PBD100", "airline": "PBD", "aircraft": "B738", "origin": { "icao": "UUEE", "city": "Moscow" }, "destination": { "icao": "ULLI", "city": "St. Petersburg" }, "eet": "01:20" },
-  "dp101-led-svo": { "flight": "PBD101", "airline": "PBD", "aircraft": "B738", "origin": { "icao": "ULLI", "city": "St. Petersburg" }, "destination": { "icao": "UUEE", "city": "Moscow" }, "eet": "01:25" },
-  "u6261-dme-svx": { "flight": "SVR261", "airline": "SVR", "aircraft": "A320", "origin": { "icao": "UUDD", "city": "Moscow" }, "destination": { "icao": "USSS", "city": "Yekaterinburg" }, "eet": "02:15" },
-  "u6262-svx-dme": { "flight": "SVR262", "airline": "SVR", "aircraft": "A320", "origin": { "icao": "USSS", "city": "Yekaterinburg" }, "destination": { "icao": "UUDD", "city": "Moscow" }, "eet": "02:20" },
+  "ru-001-uhww-uiii": { "flight": "S7S5201", "airline": "S7S", "aircraft": "B738", "origin": { "icao": "UHWW", "city": "Vladivostok" }, "destination": { "icao": "UIII", "city": "Irkutsk" }, "eet": "04:15" },
+  "ru-002-uiii-unnt": { "flight": "S7S5228", "airline": "S7S", "aircraft": "A320", "origin": { "icao": "UIII", "city": "Irkutsk" }, "destination": { "icao": "UNNT", "city": "Novosibirsk" }, "eet": "02:30" },
+  "ru-003-unnt-uiii": { "flight": "S7S5229", "airline": "S7S", "aircraft": "A320", "origin": { "icao": "UNNT", "city": "Novosibirsk" }, "destination": { "icao": "UIII", "city": "Irkutsk" }, "eet": "02:35" },
+  "ru-004-uiii-unnt": { "flight": "S7S5228", "airline": "S7S", "aircraft": "A320", "origin": { "icao": "UIII", "city": "Irkutsk" }, "destination": { "icao": "UNNT", "city": "Novosibirsk" }, "eet": "02:30" },
+  "ru-005-unnt-usss": { "flight": "UTAir471", "airline": "UTA", "aircraft": "B738", "origin": { "icao": "UNNT", "city": "Novosibirsk" }, "destination": { "icao": "USSS", "city": "Yekaterinburg" }, "eet": "02:15" },
+  "ru-006-usss-unnt": { "flight": "UTAir472", "airline": "UTA", "aircraft": "B738", "origin": { "icao": "USSS", "city": "Yekaterinburg" }, "destination": { "icao": "UNNT", "city": "Novosibirsk" }, "eet": "02:10" },
+  "ru-007-unnt-uwkd": { "flight": "SDM6502", "airline": "SDM", "aircraft": "B738", "origin": { "icao": "UNNT", "city": "Novosibirsk" }, "destination": { "icao": "UWKD", "city": "Kazan" }, "eet": "03:10" },
+  "ru-008-uwkd-usss": { "flight": "SDM6501", "airline": "SDM", "aircraft": "A320", "origin": { "icao": "UWKD", "city": "Kazan" }, "destination": { "icao": "USSS", "city": "Yekaterinburg" }, "eet": "01:30" },
+  "ru-009-usss-uuee": { "flight": "AFL1403", "airline": "AFL", "aircraft": "A320", "origin": { "icao": "USSS", "city": "Yekaterinburg" }, "destination": { "icao": "UUEE", "city": "Moscow" }, "eet": "02:05" },
+  "ru-010-uuee-ulli": { "flight": "AFL012", "airline": "AFL", "aircraft": "A320", "origin": { "icao": "UUEE", "city": "Moscow" }, "destination": { "icao": "ULLI", "city": "St. Petersburg" }, "eet": "01:15" },
+  "ru-011-ulli-uuee": { "flight": "AFL013", "airline": "AFL", "aircraft": "A320", "origin": { "icao": "ULLI", "city": "St. Petersburg" }, "destination": { "icao": "UUEE", "city": "Moscow" }, "eet": "01:20" },
+  "ru-012-uuee-urss": { "flight": "AFL1122", "airline": "AFL", "aircraft": "B738", "origin": { "icao": "UUEE", "city": "Moscow" }, "destination": { "icao": "URSS", "city": "Sochi" }, "eet": "03:45" },
+  "ru-013-urss-uuee": { "flight": "AFL1123", "airline": "AFL", "aircraft": "B738", "origin": { "icao": "URSS", "city": "Sochi" }, "destination": { "icao": "UUEE", "city": "Moscow" }, "eet": "03:50" },
+  "ru-014-uuee-umms": { "flight": "AFL1830", "airline": "AFL", "aircraft": "A320", "origin": { "icao": "UUEE", "city": "Moscow" }, "destination": { "icao": "UMMS", "city": "Minsk" }, "eet": "01:20" },
+  "ru-015-umms-uuee": { "flight": "AFL1831", "airline": "AFL", "aircraft": "A320", "origin": { "icao": "UMMS", "city": "Minsk" }, "destination": { "icao": "UUEE", "city": "Moscow" }, "eet": "01:25" },
 
   // =========================================================================
-  // ЕВРОПА — рейсы между крупными хабами
+  // ЕВРОПА И БРИТАНИЯ (15 рейсов зигзагом по Европе и Британии)
   // =========================================================================
-  "lh100-fra-muc": { "flight": "DLH100", "airline": "DLH", "aircraft": "A320", "origin": { "icao": "EDDF", "city": "Frankfurt" }, "destination": { "icao": "EDDM", "city": "Munich" }, "eet": "01:00" },
-  "lh101-muc-fra": { "flight": "DLH101", "airline": "DLH", "aircraft": "A320", "origin": { "icao": "EDDM", "city": "Munich" }, "destination": { "icao": "EDDF", "city": "Frankfurt" }, "eet": "01:00" },
-  "lh986-fra-ams": { "flight": "DLH986", "airline": "DLH", "aircraft": "A320", "origin": { "icao": "EDDF", "city": "Frankfurt" }, "destination": { "icao": "EHAM", "city": "Amsterdam" }, "eet": "01:15" },
-  "lh987-ams-fra": { "flight": "DLH987", "airline": "DLH", "aircraft": "A320", "origin": { "icao": "EHAM", "city": "Amsterdam" }, "destination": { "icao": "EDDF", "city": "Frankfurt" }, "eet": "01:10" },
-  "lh1026-fra-cdg": { "flight": "DLH1026", "airline": "DLH", "aircraft": "A320", "origin": { "icao": "EDDF", "city": "Frankfurt" }, "destination": { "icao": "LFPG", "city": "Paris" }, "eet": "01:15" },
-  "lh1027-cdg-fra": { "flight": "DLH1027", "airline": "DLH", "aircraft": "A320", "origin": { "icao": "LFPG", "city": "Paris" }, "destination": { "icao": "EDDF", "city": "Frankfurt" }, "eet": "01:10" },
-  "ba304-lhr-cdg": { "flight": "BAW304", "airline": "BAW", "aircraft": "A320", "origin": { "icao": "EGLL", "city": "London" }, "destination": { "icao": "LFPG", "city": "Paris" }, "eet": "01:20" },
-  "ba305-cdg-lhr": { "flight": "BAW305", "airline": "BAW", "aircraft": "A320", "origin": { "icao": "LFPG", "city": "Paris" }, "destination": { "icao": "EGLL", "city": "London" }, "eet": "01:15" },
-  "ba442-lhr-ams": { "flight": "BAW442", "airline": "BAW", "aircraft": "A320", "origin": { "icao": "EGLL", "city": "London" }, "destination": { "icao": "EHAM", "city": "Amsterdam" }, "eet": "01:10" },
-  "ba443-ams-lhr": { "flight": "BAW443", "airline": "BAW", "aircraft": "A320", "origin": { "icao": "EHAM", "city": "Amsterdam" }, "destination": { "icao": "EGLL", "city": "London" }, "eet": "01:05" },
-  "kl1001-ams-lhr": { "flight": "KLM1001", "airline": "KLM", "aircraft": "B738", "origin": { "icao": "EHAM", "city": "Amsterdam" }, "destination": { "icao": "EGLL", "city": "London" }, "eet": "01:10" },
-  "kl1002-lhr-ams": { "flight": "KLM1002", "airline": "KLM", "aircraft": "B738", "origin": { "icao": "EGLL", "city": "London" }, "destination": { "icao": "EHAM", "city": "Amsterdam" }, "eet": "01:05" },
-  "af1681-cdg-lhr": { "flight": "AFR1681", "airline": "AFR", "aircraft": "A320", "origin": { "icao": "LFPG", "city": "Paris" }, "destination": { "icao": "EGLL", "city": "London" }, "eet": "01:20" },
-  "af1682-lhr-cdg": { "flight": "AFR1682", "airline": "AFR", "aircraft": "A320", "origin": { "icao": "EGLL", "city": "London" }, "destination": { "icao": "LFPG", "city": "Paris" }, "eet": "01:15" },
-  "ib3170-mad-lhr": { "flight": "IBE3170", "airline": "IBE", "aircraft": "A320", "origin": { "icao": "LEMD", "city": "Madrid" }, "destination": { "icao": "EGLL", "city": "London" }, "eet": "02:25" },
-  "ib3171-lhr-mad": { "flight": "IBE3171", "airline": "IBE", "aircraft": "A320", "origin": { "icao": "EGLL", "city": "London" }, "destination": { "icao": "LEMD", "city": "Madrid" }, "eet": "02:20" },
-  "sk401-cph-arn": { "flight": "SAS401", "airline": "SAS", "aircraft": "B738", "origin": { "icao": "EKCH", "city": "Copenhagen" }, "destination": { "icao": "ESSA", "city": "Stockholm" }, "eet": "01:10" },
-  "sk402-arn-cph": { "flight": "SAS402", "airline": "SAS", "aircraft": "B738", "origin": { "icao": "ESSA", "city": "Stockholm" }, "destination": { "icao": "EKCH", "city": "Copenhagen" }, "eet": "01:15" }
+  "eu-001-uuee-eddf": { "flight": "DLH1483", "airline": "DLH", "aircraft": "A320", "origin": { "icao": "UUEE", "city": "Moscow" }, "destination": { "icao": "EDDF", "city": "Frankfurt" }, "eet": "03:10" },
+  "eu-002-eddf-egll": { "flight": "DLH916", "airline": "DLH", "aircraft": "A320", "origin": { "icao": "EDDF", "city": "Frankfurt" }, "destination": { "icao": "EGLL", "city": "London" }, "eet": "01:20" },
+  "uk-001-egll-egph": { "flight": "BAW1432", "airline": "BAW", "aircraft": "A320", "origin": { "icao": "EGLL", "city": "London" }, "destination": { "icao": "EGPH", "city": "Edinburgh" }, "eet": "01:10" },
+  "uk-002-egph-egll": { "flight": "BAW1433", "airline": "BAW", "aircraft": "A320", "origin": { "icao": "EGPH", "city": "Edinburgh" }, "destination": { "icao": "EGLL", "city": "London" }, "eet": "01:10" },
+  "uk-003-egll-egcc": { "flight": "BAW1382", "airline": "BAW", "aircraft": "A320", "origin": { "icao": "EGLL", "city": "London" }, "destination": { "icao": "EGCC", "city": "Manchester" }, "eet": "00:55" },
+  "uk-004-egcc-egll": { "flight": "BAW1383", "airline": "BAW", "aircraft": "A320", "origin": { "icao": "EGCC", "city": "Manchester" }, "destination": { "icao": "EGLL", "city": "London" }, "eet": "00:55" },
+  "uk-005-egll-egkk": { "flight": "BAW999", "airline": "BAW", "aircraft": "A320", "origin": { "icao": "EGLL", "city": "London" }, "destination": { "icao": "EGKK", "city": "London" }, "eet": "00:45" }
 };
-
+ 
+// =========================================================================
+// БАЗА ДАННЫХ АВИАКОМПАНИЙ (для отображения иконок)
+// =========================================================================
 window.AIRLINES_DB = {
-  "ANA": { "name": "All Nippon Airways", "icao": "ANA", "iata": "NH" },
-  "JAL": { "name": "Japan Airlines",     "icao": "JAL", "iata": "JL" },
-  "SKY": { "name": "Skymark Airlines",   "icao": "SKY", "iata": "BC" },
-  "SFJ": { "name": "StarFlyer",          "icao": "SFJ", "iata": "7G" },
-  "AFL": { "name": "Aeroflot",           "icao": "AFL", "iata": "SU" },
-  "S7S": { "name": "S7 Airlines",        "icao": "SBI", "iata": "S7" },
-  "PBD": { "name": "Pobeda",             "icao": "PBD", "iata": "DP" },
-  "SVR": { "name": "Ural Airlines",      "icao": "SVR", "iata": "U6" },
-  "DLH": { "name": "Lufthansa",          "icao": "DLH", "iata": "LH" },
-  "BAW": { "name": "British Airways",    "icao": "BAW", "iata": "BA" },
-  "KLM": { "name": "KLM",                "icao": "KLM", "iata": "KL" },
-  "AFR": { "name": "Air France",         "icao": "AFR", "iata": "AF" },
-  "IBE": { "name": "Iberia",             "icao": "IBE", "iata": "IB" },
-  "SAS": { "name": "SAS",                "icao": "SAS", "iata": "SK" }
+  "APJ": {
+    "name": "Peach Aviation",
+    "icao": "APJ",
+    "iconClass": "si si-peach"
+  },
+  "ANA": {
+    "name": "All Nippon Airways",
+    "icao": "ANA",
+    "iconClass": "si si-ana"
+  },
+  "JAL": {
+    "name": "Japan Airlines",
+    "icao": "JAL",
+    "iconClass": "si si-japanairlines"
+  },
+  "JTA": {
+    "name": "Japan Transocean Air",
+    "icao": "JTA",
+    "iconClass": "si si-jal"
+  },
+  "JNA": {
+    "name": "Jetstar Japan",
+    "icao": "JNA",
+    "iconClass": "si si-jetstar"
+  },
+  "ADK": {
+    "name": "Air Do",
+    "icao": "ADO",
+    "iconClass": "si si-airdo"
+  },
+  "S7S": {
+    "name": "S7 Airlines",
+    "icao": "SBI",
+    "iconClass": "si si-s7airlines"
+  },
+  "UTA": {
+    "name": "UTair Aviation",
+    "icao": "UTA",
+    "iconClass": "si si-utair"
+  },
+  "SDM": {
+    "name": "Rossiya Airlines",
+    "icao": "SDM",
+    "iconClass": "si si-rossiyaairlines"
+  },
+  "AFL": {
+    "name": "Aeroflot",
+    "icao": "AFL",
+    "iconClass": "si si-aeroflot"
+  },
+  "DLH": {
+    "name": "Lufthansa",
+    "icao": "DLH",
+    "iconClass": "si si-lufthansa"
+  },
+  "BAW": {
+    "name": "British Airways",
+    "icao": "BAW",
+    "iconClass": "si si-britishairways"
+  }
 };

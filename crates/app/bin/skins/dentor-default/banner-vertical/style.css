@@ -11,15 +11,15 @@ html, body {
   font-variant-ligatures: common-ligatures discretionary-ligatures historical-ligatures contextual;
   font-feature-settings: "liga" 1, "dlig" 1, "hlig" 1, "clig" 1, "calt" 1;
   text-shadow:
-    0 1px 1px rgba(20 18 15 / .35),
-    0 -1px 1px rgba(235, 235, 255, 0.25),
-    0 0 10px rgba(20 18 15 / .2);
+    0 1px 0 rgba(0 0 0 / .25),
+    0 -1px 0 rgba(255, 255, 255, 0.15),
+    0 0 10px rgba(0 0 0 / .2);
 }
 
 /* Chat container */
 .chat {
   position: fixed;
-  top: 100px;
+  top: 10px;
   left: 10px;
   width: 340px;
   max-height: calc(100vh - 200px);
@@ -36,7 +36,7 @@ html, body {
   display: flex;
   gap: 8px;
   align-items: flex-start;
-  background: rgba(0 0 0 / .15);
+  background: rgba(0 0 0 / .2);
   border-radius: 16px;
   corner-shape: squircle;
   animation: slide-in 0.3s ease-out;
@@ -124,6 +124,7 @@ html, body {
   color: rgba(255 255 255 / .75);
   word-wrap: break-word;
   font-weight: 300;
+    text-shadow: 0 0 8px rgba(0 0 0 / .3);
 }
 
 /* Chat message styles by role */
@@ -183,12 +184,14 @@ html, body {
 }
 
 .chat-msg.platform-twitch {
-  background: rgba(28, 16, 48, 0.72);
-  border-color: rgba(145, 70, 255, 0.28);
+  background: rgba(145 70 255 / .15);
 }
 
 .chat-msg.platform-twitch .chat-avatar-placeholder {
-  display: none;
+  /* display: none; */
+  background: url("https://twitch.tv/favicon.ico");
+  background-size: contain;
+  border-radius: 0%;
 }
 
 /* Animation */
