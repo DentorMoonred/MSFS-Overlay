@@ -21,6 +21,8 @@ pub struct Settings {
     /// Twitch settings
     #[serde(default)]
     pub twitch: TwitchSettings,
+    #[serde(default)]
+    pub vk: VkSettings,
 }
 
 /// Language Options (Default LANG)
@@ -120,4 +122,26 @@ pub fn save(settings: &Settings) -> Result<(), String> {
     let json = serde_json::to_string_pretty(settings).map_err(|e| e.to_string())?;
     std::fs::write(&path, json).map_err(|e| e.to_string())?;
     Ok(())
+}
+
+// VK Live
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VkSettings {
+    pub enabled: bool,
+    pub channel: Option<String>,
+    #[serde(default)]
+    pub connect_token: Option<String>,
+    #[serde(default)]
+    pub subscribe_token: Option<String>,
+}
+
+impl Default for VkSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            channel: None,
+            connect_token: None,
+            subscribe_token: None,
+        }
+    }
 }

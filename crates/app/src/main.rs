@@ -1,4 +1,4 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+﻿#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 // use overlay_config::{Settings, YoutubeSettings};
 use overlay_config::{Settings, TwitchSettings, YoutubeSettings};
@@ -9,7 +9,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use tauri::State;
 use tokio::sync::{broadcast, watch};
-use source_twitch::spawn_twitch_watcher;
+use sources::spawn_twitch_watcher;
 
 const SERVER_PORT: u16 = 8765;
 
@@ -150,7 +150,7 @@ async fn save_settings(settings: Settings, state: State<'_, AppState>) -> Result
 
 #[tauri::command]
 async fn test_simbrief(pilot_id: String) -> Result<FlightPlanInfo, String> {
-    source_simbrief::fetch_plan(&pilot_id).await
+    simconnect::fetch_plan(&pilot_id).await
 }
 
 #[tauri::command]
@@ -267,13 +267,13 @@ fn main() {
     }
 
     // 1. SimConnect
-    source_simconnect::spawn_simconnect(tx.clone());
+    simconnect::spawn_simconnect(tx.clone());
 
     // 1.5. YouTube chat watcher
     {
         let yt_bus = tx.clone();
         let yt_rx = youtube_rx.clone();
-        source_youtube::spawn_youtube_watcher(yt_bus, yt_rx);
+        sources::spawn_youtube_watcher(yt_bus, yt_rx);
     }
     // 1.6. Twitch chat watcher
     {
@@ -295,13 +295,13 @@ fn main() {
                 loop {
                     let pid = rx.borrow().clone();
                     if let Some(p) = pid {
-                        match source_simbrief::fetch_plan(&p).await {
+                        match simconnect::fetch_plan(&p).await {
                             Ok(plan) => {
                                 println!(
-                                    "[SimBrief] {} → {} | {}",
+                                    "[SimBrief] {} â†’ {} | {}",
                                     plan.origin_icao.as_deref().unwrap_or("?"),
                                     plan.destination_icao.as_deref().unwrap_or("?"),
-                                    plan.callsign.as_deref().unwrap_or("—"),
+                                    plan.callsign.as_deref().unwrap_or("â€”"),
                                 );
                                 let _ = sb_plan_tx.send(Some(plan.clone()));
                                 let _ = sb_tx.send(OverlayMessage::FlightPlan(plan));
