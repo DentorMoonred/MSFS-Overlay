@@ -1,7 +1,6 @@
 ﻿#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-// use overlay_config::{Settings, YoutubeSettings};
-use overlay_config::{Settings, TwitchSettings, YoutubeSettings};
+use overlay_config::{Settings, TwitchSettings, VkSettings, YoutubeSettings};
 use overlay_core::{ChatMessage, FlightPlanInfo, OverlayMessage};
 use std::collections::{HashMap, VecDeque};
 use std::net::SocketAddr;
@@ -9,7 +8,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use tauri::State;
 use tokio::sync::{broadcast, watch};
-use sources::spawn_twitch_watcher;
+use sources::{spawn_twitch_watcher, spawn_vk_watcher, spawn_youtube_watcher};
 
 const SERVER_PORT: u16 = 8765;
 
@@ -19,6 +18,7 @@ struct AppState {
     active_tx: watch::Sender<HashMap<String, String>>,
     youtube_tx: watch::Sender<YoutubeSettings>,
     twitch_tx: watch::Sender<TwitchSettings>,
+    vk_tx: watch::Sender<VkSettings>,
 }
 
 /// PATHS
@@ -144,6 +144,7 @@ async fn save_settings(settings: Settings, state: State<'_, AppState>) -> Result
     let _ = state.active_tx.send(settings.active.clone());
     let _ = state.youtube_tx.send(settings.youtube.clone());
     let _ = state.twitch_tx.send(settings.twitch.clone());
+    let _ = state.vk_tx.send(settings.vk.clone());
     *state.settings.lock().unwrap() = settings;
     Ok(())
 }
@@ -240,6 +241,7 @@ fn main() {
     let (last_plan_tx, last_plan_rx) = watch::channel::<Option<FlightPlanInfo>>(None);
     let (youtube_tx, youtube_rx) = watch::channel::<YoutubeSettings>(settings.youtube.clone());
     let (twitch_tx, twitch_rx) = watch::channel::<TwitchSettings>(settings.twitch.clone());
+    let (vk_tx, vk_rx) = watch::channel::<VkSettings>(settings.vk.clone());
 
     // Shared chat history buffer (last 50 messages)
     let chat_history: Arc<Mutex<VecDeque<ChatMessage>>> =
@@ -273,13 +275,19 @@ fn main() {
     {
         let yt_bus = tx.clone();
         let yt_rx = youtube_rx.clone();
-        sources::spawn_youtube_watcher(yt_bus, yt_rx);
+        spawn_youtube_watcher(yt_bus, yt_rx);
     }
     // 1.6. Twitch chat watcher
     {
         let tw_bus = tx.clone();
         let tw_rx = twitch_rx.clone();
         spawn_twitch_watcher(tw_bus, tw_rx);
+    }
+    // 1.7. VK Live chat watcher
+    {
+        let vk_bus = tx.clone();
+        let vk_rx = vk_rx.clone();
+        spawn_vk_watcher(vk_bus, vk_rx);
     }
     // 2. SimBrief
     {
@@ -298,10 +306,10 @@ fn main() {
                         match simconnect::fetch_plan(&p).await {
                             Ok(plan) => {
                                 println!(
-                                    "[SimBrief] {} â†’ {} | {}",
+                                    "[SimBrief] {} → {} | {}",
                                     plan.origin_icao.as_deref().unwrap_or("?"),
                                     plan.destination_icao.as_deref().unwrap_or("?"),
-                                    plan.callsign.as_deref().unwrap_or("â€”"),
+                                    plan.callsign.as_deref().unwrap_or("—"),
                                 );
                                 let _ = sb_plan_tx.send(Some(plan.clone()));
                                 let _ = sb_tx.send(OverlayMessage::FlightPlan(plan));
@@ -378,6 +386,7 @@ fn main() {
             active_tx,
             youtube_tx,
             twitch_tx,
+            vk_tx,
         })
         .invoke_handler(tauri::generate_handler![
             get_settings,
