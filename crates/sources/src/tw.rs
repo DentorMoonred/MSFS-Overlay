@@ -1,12 +1,24 @@
+//! Twitch chat watcher over IRC (via brainrot's anonymous client).
+//!
+//! Settings: user enters a channel slug (`jove`), `@jove`, or a full URL.
+//! The watcher connects anonymously (justinfan*), so no OAuth is needed.
+//!
+//! Emote images are not fetched here — Twitch IRC only delivers emote IDs,
+//! and full emote coverage needs BTTV/FFZ/7TV as separate sources. That is
+//! a later step; for now messages are plain text.
+
 use crate::tw_parser::handle_event;
 use brainrot::twitch::{Anonymous, Chat, ChatEvent};
 use futures_util::StreamExt;
 use overlay_config::TwitchSettings;
-use overlay_core::{OverlayMessage};
+use overlay_core::OverlayMessage;
 use std::collections::HashSet;
 use std::time::Duration;
 use tokio::sync::{broadcast, watch};
 use uuid::Uuid;
+
+/// Bound on the seen-message-id cache.
+const SEEN_IDS_LIMIT: usize = 100_000;
 
 /// Spawns a background thread with its own Tokio runtime that watches Twitch
 /// chat and reacts to config changes.
@@ -29,22 +41,22 @@ pub fn spawn_twitch_watcher(
                 let channel = normalize_channel(cfg.channel.as_deref().unwrap_or(""));
 
                 if !cfg.enabled || channel.is_empty() {
-                    println!("[Twitch] Disabled or no channel set, waiting...");
+                    println!("[Twitch] disabled or no channel set, waiting...");
                     if rx.changed().await.is_err() {
                         break;
                     }
                     continue;
                 }
 
-                println!("[Twitch] Connecting to #{channel}");
+                println!("[Twitch] connecting to #{channel}");
 
                 tokio::select! {
                     _ = run_chat(tx.clone(), channel) => {
-                        eprintln!("[Twitch] Disconnected, retry in 5s");
+                        println!("[Twitch] disconnected, retry in 5s");
                         tokio::time::sleep(Duration::from_secs(5)).await;
                     }
                     _ = rx.changed() => {
-                        println!("[Twitch] Config changed, reconnecting...");
+                        println!("[Twitch] config changed, reconnecting...");
                     }
                 }
             }
@@ -70,7 +82,7 @@ async fn run_chat(tx: broadcast::Sender<OverlayMessage>, channel: String) {
     loop {
         let mut client = match Chat::new(&channel, Anonymous).await {
             Ok(c) => {
-                println!("[Twitch] Connected to #{channel}");
+                println!("[Twitch] connected to #{channel}");
                 c
             }
             Err(e) => {
@@ -81,6 +93,10 @@ async fn run_chat(tx: broadcast::Sender<OverlayMessage>, channel: String) {
         };
 
         while let Some(item) = client.next().await {
+            if seen_ids.len() > SEEN_IDS_LIMIT {
+                seen_ids.clear();
+            }
+
             match item {
                 Ok(event) => emit_event_dedup(event, &tx, &mut seen_ids).await,
                 Err(e) => {

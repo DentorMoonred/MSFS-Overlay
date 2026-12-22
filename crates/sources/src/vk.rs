@@ -1,21 +1,181 @@
+//! VK Live chat watcher over Centrifugo WebSocket (JSON protocol).
+//!
+//! Settings: user enters a channel slug (e.g. `jove`), a URL, or a numeric ID.
+//! The slug is resolved to a numeric channel ID via the public VK Live API,
+//! then the watcher subscribes to `channel-chat:{id}@0` — that is where chat
+//! messages flow for live streams.
+//!
+//! Token is fetched anonymously from the channel page HTML using a browser-
+//! like HTTP client (full headers + cookie jar). No login needed.
+//!
+//! VK pushes a lot of noise on the same channel (channel info, video pings,
+//! recommendations). Those frames are filtered at the type level before the
+//! full parse, so a 50 KB channel-info push costs one JSON tokenization and
+//! nothing else.
+
 use futures_util::{SinkExt, StreamExt};
 use overlay_config::VkSettings;
-use overlay_core::{BadgeInfo, ChatMessage, OverlayMessage};
-use serde::Deserialize;
+use overlay_core::OverlayMessage;
+use once_cell::sync::Lazy;
+use reqwest::header;
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::sync::Mutex;
 use std::time::Duration;
 use tokio::sync::{broadcast, watch};
 use tokio_tungstenite::{
     connect_async,
-    tungstenite::{client::IntoClientRequest, Message},
+    tungstenite::{client::IntoClientRequest, http::HeaderValue, Message},
 };
 
-const CENTRIFUGO_WS_URL: &str = "wss://pubsub.live.vkvideo.ru/connection/websocket";
+use crate::vk_parser::{parse_push_text, peek_push_type};
+
+const CENTRIFUGO_WS_URL: &str =
+    "wss://pubsub.live.vkvideo.ru/connection/websocket?cf_protocol_version=v2";
+const CHANNEL_API_BASE: &str = "https://api.live.vkvideo.ru/v1/channel";
 const RECONNECT_DELAY: Duration = Duration::from_secs(5);
 
-// Spawn a dedicated OS thread with a Tokio runtime to watch VK Live chat
-// and react dynamically to configuration changes.
+/// Browser User-Agent used for HTTP (API + token fetch) and WebSocket upgrade.
+const BROWSER_UA: &str =
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36";
+
+/// Bound on the seen-message-id cache.
+const SEEN_IDS_LIMIT: usize = 100_000;
+
+/// In-memory cache: page slug -> JWT.
+/// The token is IP-bound and lives ~30 days, so a per-session cache is enough.
+/// Negative results are NOT cached, so the next attempt will re-fetch the HTML.
+static TOKEN_CACHE: Lazy<Mutex<HashMap<String, String>>> =
+    Lazy::new(|| Mutex::new(HashMap::new()));
+
+// --- Channel input parsing --------------------------------------------------
+
+enum ChannelInput {
+    Id(u64),
+    Slug(String),
+}
+
+/// Parse user settings into either a numeric ID or a lowercase slug.
+/// Accepts: `jove`, `@jove`, `https://live.vkvideo.ru/jove`, trailing slash,
+/// query string, fragment, or a numeric ID (`19209857`).
+fn parse_channel_input(raw: &str) -> Option<ChannelInput> {
+    let trimmed = raw.trim().trim_end_matches('/');
+    if trimmed.is_empty() {
+        return None;
+    }
+    let last = trimmed.rsplit('/').next().unwrap_or(trimmed);
+    let last = last.split('?').next().unwrap_or(last);
+    let last = last.split('#').next().unwrap_or(last);
+    let cleaned = last.trim_start_matches('@');
+    if cleaned.is_empty() {
+        return None;
+    }
+    if let Ok(id) = cleaned.parse::<u64>() {
+        return Some(ChannelInput::Id(id));
+    }
+    Some(ChannelInput::Slug(cleaned.to_lowercase()))
+}
+
+struct ResolvedChannel {
+    /// Slug or ID string used for the page URL (token fetch).
+    slug: String,
+    /// Numeric channel ID used for subscription (`channel-chat:{id}@0`).
+    id: u64,
+}
+
+async fn resolve_channel(
+    client: &reqwest::Client,
+    input: &ChannelInput,
+) -> Result<ResolvedChannel, String> {
+    match input {
+        ChannelInput::Slug(slug) => {
+            let info = fetch_channel_info(client, slug).await?;
+            let id = extract_channel_id(&info).ok_or_else(|| {
+                let preview: String = info.to_string().chars().take(300).collect();
+                format!("channel id not found in API for slug '{slug}'; preview: {preview}")
+            })?;
+            Ok(ResolvedChannel {
+                slug: slug.clone(),
+                id,
+            })
+        }
+        ChannelInput::Id(id) => {
+            // Try to get the slug for the page URL; fall back to the ID string.
+            let slug = match fetch_channel_info(client, &id.to_string()).await {
+                Ok(info) => extract_channel_slug(&info).unwrap_or_else(|| id.to_string()),
+                Err(_) => id.to_string(),
+            };
+            Ok(ResolvedChannel { slug, id: *id })
+        }
+    }
+}
+
+async fn fetch_channel_info(client: &reqwest::Client, input: &str) -> Result<Value, String> {
+    let url = format!("{CHANNEL_API_BASE}/{input}");
+    let resp = client
+        .get(&url)
+        .header(header::REFERER, "https://live.vkvideo.ru/")
+        .header(header::ACCEPT, "application/json")
+        .send()
+        .await
+        .map_err(|e| format!("GET {url} failed: {e}"))?;
+    let status = resp.status();
+    let body = resp
+        .text()
+        .await
+        .map_err(|e| format!("read body failed: {e}"))?;
+    if !status.is_success() {
+        let preview: String = body.chars().take(200).collect();
+        return Err(format!("channel API {status}: {preview}"));
+    }
+    serde_json::from_str(&body).map_err(|e| format!("channel API invalid JSON: {e}"))
+}
+
+/// Extract the numeric channel ID from a channel-info API response.
+/// Tries several paths because the exact shape may vary between API versions.
+fn extract_channel_id(v: &Value) -> Option<u64> {
+    for path in [
+        &["data", "channel", "id"][..],
+        &["data", "channel", "channelId"][..],
+        &["data", "channel", "channel_id"][..],
+        &["channel", "id"][..],
+        &["data", "id"][..],
+        &["id"][..],
+    ] {
+        if let Some(id) = get_path(v, path).and_then(Value::as_u64) {
+            return Some(id);
+        }
+    }
+    None
+}
+
+fn extract_channel_slug(v: &Value) -> Option<String> {
+    for path in [
+        &["data", "channel", "url"][..],
+        &["channel", "url"][..],
+        &["data", "url"][..],
+        &["url"][..],
+    ] {
+        if let Some(slug) = get_path(v, path).and_then(Value::as_str) {
+            let s = slug.trim();
+            if !s.is_empty() {
+                return Some(s.to_string());
+            }
+        }
+    }
+    None
+}
+
+fn get_path<'a>(v: &'a Value, path: &[&str]) -> Option<&'a Value> {
+    let mut cur = v;
+    for key in path {
+        cur = cur.get(*key)?;
+    }
+    Some(cur)
+}
+
+// --- Watcher ---------------------------------------------------------------
+
 pub fn spawn_vk_watcher(
     tx: broadcast::Sender<OverlayMessage>,
     mut rx: watch::Receiver<VkSettings>,
@@ -24,7 +184,7 @@ pub fn spawn_vk_watcher(
         let rt = match tokio::runtime::Runtime::new() {
             Ok(r) => r,
             Err(e) => {
-                eprintln!("[VK] stream error: failed to create tokio runtime: {e}");
+                eprintln!("[VK] failed to create tokio runtime: {e}");
                 return;
             }
         };
@@ -32,25 +192,25 @@ pub fn spawn_vk_watcher(
         rt.block_on(async move {
             loop {
                 let cfg = rx.borrow().clone();
-                let channel = normalize_channel(cfg.channel.as_deref().unwrap_or(""));
+                let raw_channel = cfg.channel.as_deref().unwrap_or("").trim().to_string();
 
-                if !cfg.enabled || channel.is_empty() {
-                    println!("[VK] Disabled or no channel set, waiting...");
+                if !cfg.enabled || parse_channel_input(&raw_channel).is_none() {
+                    println!("[VK] disabled or invalid channel, waiting...");
                     if rx.changed().await.is_err() {
                         break;
                     }
                     continue;
                 }
 
-                println!("[VK] Connecting to {channel}");
+                println!("[VK] connecting to channel: {raw_channel}");
 
                 tokio::select! {
-                    _ = run_chat(tx.clone(), cfg, channel) => {
-                        println!("[VK] Disconnected, retry in 5s");
+                    _ = run_chat(tx.clone(), cfg, raw_channel) => {
+                        println!("[VK] disconnected, retry in 5s");
                         tokio::time::sleep(RECONNECT_DELAY).await;
                     }
                     _ = rx.changed() => {
-                        println!("[VK] Config changed, reconnecting...");
+                        println!("[VK] settings changed, reconnecting...");
                     }
                 }
             }
@@ -58,385 +218,314 @@ pub fn spawn_vk_watcher(
     });
 }
 
-// Normalize channel slug or URL into a clean lowercase identifier.
-fn normalize_channel(raw: &str) -> String {
-    let trimmed = raw.trim().trim_end_matches('/');
-    let slug = trimmed
-        .rsplit('/')
-        .next()
-        .unwrap_or(trimmed)
-        .trim_start_matches('@');
-    slug.to_lowercase()
-}
-
-// Connect to VK Live Centrifugo WebSocket and forward chat messages.
 async fn run_chat(
     tx: broadcast::Sender<OverlayMessage>,
     cfg: VkSettings,
-    channel: String,
+    raw_channel: String,
 ) {
-    let mut seen_message_ids: HashSet<u64> = HashSet::new();
+    let mut seen_ids: HashSet<u64> = HashSet::new();
 
-    let req = match CENTRIFUGO_WS_URL.into_client_request() {
+    // One HTTP client for API lookup + token fetch, sharing anonymous cookies.
+    let http = match reqwest::Client::builder()
+        .user_agent(BROWSER_UA)
+        .cookie_store(true)
+        .timeout(Duration::from_secs(15))
+        .default_headers(browser_default_headers())
+        .build()
+    {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("[VK] http client build failed: {e}");
+            return;
+        }
+    };
+
+    // Warm-up: get anonymous session cookies from the site root.
+    let _ = http.get("https://live.vkvideo.ru/").send().await;
+
+    // Parse + resolve: slug <-> numeric ID.
+    let Some(input) = parse_channel_input(&raw_channel) else {
+        eprintln!("[VK] invalid channel input: '{raw_channel}'");
+        return;
+    };
+    let resolved = match resolve_channel(&http, &input).await {
         Ok(r) => r,
         Err(e) => {
-            eprintln!("[VK] stream error: invalid websocket url: {e}");
+            eprintln!("[VK] channel resolve failed: {e}");
             return;
         }
     };
+    println!(
+        "[VK] channel resolved: slug={}, id={}",
+        resolved.slug, resolved.id
+    );
+
+    // Token: manual override in settings, otherwise auto-fetch by slug.
+    let token = match cfg
+        .connect_token
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    {
+        Some(t) => {
+            println!("[VK] using manual connect_token from settings");
+            t.to_string()
+        }
+        None => match fetch_connect_token(&http, &resolved.slug).await {
+            Ok(t) => {
+                println!("[VK] token ok ({} chars)", t.len());
+                t
+            }
+            Err(e) => {
+                eprintln!("[VK] token fetch failed: {e}");
+                return;
+            }
+        },
+    };
+
+    // WebSocket upgrade.
+    let mut req = match CENTRIFUGO_WS_URL.into_client_request() {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("[VK] invalid websocket url: {e}");
+            return;
+        }
+    };
+    {
+        let h = req.headers_mut();
+        h.insert("Origin", HeaderValue::from_static("https://live.vkvideo.ru"));
+        h.insert("User-Agent", HeaderValue::from_static(BROWSER_UA));
+    }
 
     let (ws_stream, _) = match connect_async(req).await {
-        Ok(conn) => conn,
+        Ok(c) => c,
         Err(e) => {
-            eprintln!("[VK] stream error: {e}");
+            eprintln!("[VK] ws connect failed: {e}");
             return;
         }
     };
-
-    println!("[VK] Connected");
+    println!("[VK] websocket connected");
 
     let (mut write, mut read) = ws_stream.split();
 
-    // Send initial JSON Centrifugo handshake/subscribe when manual tokens are configured.
-    if let Some(tok) = cfg.connect_token.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-        let connect_cmd = json!({
-            "id": 1,
-            "connect": { "token": tok }
-        });
-        if let Err(e) = write.send(Message::Text(connect_cmd.to_string().into())).await {
-            eprintln!("[VK] stream error: failed to send connect command: {e}");
-            return;
-        }
+    // Send `connect` immediately (before any HTTP, to avoid `3502 stale`).
+    let connect_cmd = json!({ "id": 1, "connect": { "token": token } });
+    if let Err(e) = write
+        .send(Message::Text(connect_cmd.to_string().into()))
+        .await
+    {
+        eprintln!("[VK] failed to send connect: {e}");
+        return;
     }
 
-    if let Some(tok) = cfg.subscribe_token.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
-        let sub_channel = if channel.chars().all(|c| c.is_ascii_digit()) {
-            format!("channel-chat:{channel}")
-        } else {
-            channel.clone()
-        };
-        let sub_cmd = json!({
-            "id": 2,
-            "subscribe": {
-                "channel": sub_channel,
-                "token": tok
-            }
-        });
-        if let Err(e) = write.send(Message::Text(sub_cmd.to_string().into())).await {
-            eprintln!("[VK] stream error: failed to send subscribe command: {e}");
-            return;
-        }
-    }
+    let mut connected = false;
 
     while let Some(frame) = read.next().await {
+        if seen_ids.len() > SEEN_IDS_LIMIT {
+            seen_ids.clear();
+        }
+
         match frame {
             Ok(Message::Text(text)) => {
-                if text.trim() == "{}" {
-                    if let Err(e) = write.send(Message::Text("{}".into())).await {
-                        eprintln!("[VK] stream error: failed to send pong: {e}");
+                let trimmed = text.trim();
+
+                // Centrifugo ping — reply with `{}`.
+                if trimmed == "{}" {
+                    if write.send(Message::Text("{}".into())).await.is_err() {
                         return;
                     }
                     continue;
                 }
 
-                for msg in extract_messages_from_bytes(text.as_bytes(), &mut seen_message_ids) {
-                    let _ = tx.send(OverlayMessage::Chat(msg));
+                // Pre-connect: wait for the `connect` reply (id == 1).
+                if !connected {
+                    if let Ok(val) = serde_json::from_str::<Value>(trimmed) {
+                        if val.get("id").and_then(Value::as_u64) == Some(1) {
+                            if let Some(err) = val.get("error") {
+                                eprintln!("[VK] connect rejected: {err}");
+                                return;
+                            }
+                            connected = true;
+                            println!("[VK] centrifugo connected");
+
+                            // Subscribe ONLY to `channel-chat:{id}@0`.
+                            // The plain channel carries metadata noise, not chat.
+                            let sub = json!({
+                                "id": 2,
+                                "subscribe": {
+                                    "channel": format!("channel-chat:{}@0", resolved.id)
+                                }
+                            });
+                            if write
+                                .send(Message::Text(sub.to_string().into()))
+                                .await
+                                .is_err()
+                            {
+                                return;
+                            }
+                            println!(
+                                "[VK] subscribed to channel-chat:{}@0",
+                                resolved.id
+                            );
+                        }
+                    }
+                    continue;
+                }
+
+                // Post-connect. Peek the push type first: VK sends lots of
+                // noise on the same channel (channel info, video pings,
+                // recommendations). Only the two message types get full parse.
+                match peek_push_type(trimmed) {
+                    Some(kind) if kind == "message" || kind == "message_v8" => {
+                        if let Some(msg) = parse_push_text(trimmed, &mut seen_ids) {
+                            let _ = tx.send(OverlayMessage::Chat(msg));
+                        }
+                    }
+                    Some(_) => {
+                        // Non-chat push (channel_info, video_ping, ...); skip.
+                    }
+                    None => {
+                        // Control frame (subscribe ack/error, ping echo, etc.).
+                        // Log errors only, skip the rest silently.
+                        if let Ok(val) = serde_json::from_str::<Value>(trimmed) {
+                            if let Some(err) = val.get("error") {
+                                eprintln!("[VK] server error: {err}");
+                            }
+                        }
+                    }
                 }
             }
             Ok(Message::Binary(bin)) => {
-                for msg in extract_messages_from_bytes(&bin, &mut seen_message_ids) {
-                    let _ = tx.send(OverlayMessage::Chat(msg));
+                // Control frames are always text in Centrifugo v2 JSON, so a
+                // binary frame is a chat push. Parse directly.
+                if let Ok(text) = std::str::from_utf8(&bin) {
+                    if let Some(msg) = parse_push_text(text, &mut seen_ids) {
+                        let _ = tx.send(OverlayMessage::Chat(msg));
+                    }
                 }
             }
             Ok(Message::Ping(payload)) => {
-                if let Err(e) = write.send(Message::Pong(payload)).await {
-                    eprintln!("[VK] stream error: failed to send pong frame: {e}");
+                if write.send(Message::Pong(payload)).await.is_err() {
                     return;
                 }
             }
             Ok(Message::Pong(_)) => {}
             Ok(Message::Close(frame)) => {
-                eprintln!("[VK] stream error: closed by remote: {frame:?}");
+                eprintln!("[VK] closed by remote: {frame:?}");
                 return;
             }
             Ok(Message::Frame(_)) => {}
             Err(e) => {
-                eprintln!("[VK] stream error: {e}");
+                eprintln!("[VK] ws error: {e}");
                 return;
             }
         }
     }
 }
 
-#[derive(Debug, Deserialize)]
-struct VkEnvelope {
-    #[serde(default)]
-    r#type: Option<String>,
-    #[serde(default)]
-    data: Option<VkChatPayload>,
-}
+// --- Token fetch -----------------------------------------------------------
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct VkChatPayload {
-    #[serde(default)]
-    id: Option<u64>,
-    #[serde(default)]
-    is_deleted: Option<bool>,
-    #[serde(default)]
-    data: Option<Vec<VkSegment>>,
-    #[serde(default)]
-    author: Option<VkUser>,
-    #[serde(default)]
-    user: Option<VkUser>,
-}
-
-#[derive(Debug, Deserialize)]
-struct VkSegment {
-    #[serde(default)]
-    r#type: Option<String>,
-    #[serde(default)]
-    content: Option<String>,
-    #[serde(default)]
-    url: Option<String>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct VkUser {
-    #[serde(default)]
-    display_name: Option<String>,
-    #[serde(default)]
-    nick: Option<String>,
-    #[serde(default)]
-    name: Option<String>,
-    #[serde(default)]
-    avatar_url: Option<String>,
-    #[serde(default)]
-    is_owner: Option<bool>,
-    #[serde(default)]
-    is_channel_moderator: Option<bool>,
-    #[serde(default)]
-    is_chat_moderator: Option<bool>,
-    #[serde(default)]
-    badges: Option<Vec<VkBadgeOrRole>>,
-    #[serde(default)]
-    roles: Option<Vec<VkBadgeOrRole>>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct VkBadgeOrRole {
-    #[serde(default)]
-    name: Option<String>,
-    #[serde(default)]
-    small_url: Option<String>,
-}
-
-// Centrifugo binary frames wrap JSON chat payloads alongside protobuf length/tag bytes.
-// Scan for balanced JSON objects starting at '{' and parse matching chat envelopes.
-fn extract_messages_from_bytes(buf: &[u8], seen_ids: &mut HashSet<u64>) -> Vec<ChatMessage> {
-    let mut out = Vec::new();
-    let mut i = 0;
-
-    while i < buf.len() {
-        if buf[i] != b'{' {
-            i += 1;
-            continue;
-        }
-
-        if let Some((json_str, next_idx)) = read_balanced_json_object(buf, i) {
-            if let Ok(env) = serde_json::from_str::<VkEnvelope>(json_str) {
-                if let Some(msg) = envelope_to_chat_message(env, seen_ids) {
-                    out.push(msg);
-                }
-            }
-            i = next_idx;
-        } else {
-            i += 1;
-        }
+async fn fetch_connect_token(client: &reqwest::Client, page_slug: &str) -> Result<String, String> {
+    if let Some(cached) = TOKEN_CACHE.lock().unwrap().get(page_slug).cloned() {
+        return Ok(cached);
     }
 
-    out
+    let page_url = format!("https://live.vkvideo.ru/{page_slug}");
+    let html = client
+        .get(&page_url)
+        .header(header::REFERER, "https://live.vkvideo.ru/")
+        .send()
+        .await
+        .map_err(|e| format!("GET {page_url} failed: {e}"))?
+        .text()
+        .await
+        .map_err(|e| format!("read body failed: {e}"))?;
+
+    match extract_token_from_html(&html) {
+        Some(token) => {
+            TOKEN_CACHE
+                .lock()
+                .unwrap()
+                .insert(page_slug.to_string(), token.clone());
+            Ok(token)
+        }
+        None => Err(format!(
+            "token not found in HTML for '{page_slug}' (len={}, has 'websocket'={}, has 'token'={})",
+            html.len(),
+            html.contains("\"websocket\""),
+            html.contains("\"token\""),
+        )),
+    }
 }
 
-fn read_balanced_json_object(buf: &[u8], start: usize) -> Option<(&str, usize)> {
-    let mut depth = 0usize;
-    let mut in_string = false;
-    let mut escaped = false;
+fn browser_default_headers() -> header::HeaderMap {
+    let mut h = header::HeaderMap::new();
+    for (name, value) in [
+        (
+            "accept",
+            "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+        ),
+        ("accept-language", "ru-RU,ru;q=0.9,en-US;q=0.8,en;q=0.7"),
+        ("upgrade-insecure-requests", "1"),
+        ("sec-fetch-dest", "document"),
+        ("sec-fetch-mode", "navigate"),
+        ("sec-fetch-site", "none"),
+        ("sec-fetch-user", "?1"),
+        ("cache-control", "max-age=0"),
+    ] {
+        h.insert(
+            header::HeaderName::from_static(name),
+            header::HeaderValue::from_static(value),
+        );
+    }
+    h
+}
 
-    for idx in start..buf.len() {
-        let b = buf[idx];
+/// Extract the websocket JWT from the SSR app-config JSON.
+///
+/// The HTML contains two `"websocket"` keys:
+///   1. a URL string: `"websocket":"wss://pubsub..."`
+///   2. a config object: `"websocket":{"isEnabled":true,...,"token":"eyJ..."}`
+/// We must skip the first one and read the token from the second.
+fn extract_token_from_html(html: &str) -> Option<String> {
+    let key = "\"websocket\"";
+    let mut search_from = 0;
 
-        if in_string {
-            if escaped {
-                escaped = false;
-            } else if b == b'\\' {
-                escaped = true;
-            } else if b == b'"' {
-                in_string = false;
-            }
+    while let Some(rel) = html[search_from..].find(key) {
+        let pos = search_from + rel;
+        let after_key = &html[pos + key.len()..];
+        let after_key = after_key.trim_start();
+
+        let Some(after_colon) = after_key.strip_prefix(':') else {
+            search_from = pos + 1;
+            continue;
+        };
+        let after_colon = after_colon.trim_start();
+        if !after_colon.starts_with('{') {
+            search_from = pos + 1;
             continue;
         }
 
-        match b {
-            b'"' => in_string = true,
-            b'{' => depth += 1,
-            b'}' => {
-                depth = depth.checked_sub(1)?;
-                if depth == 0 {
-                    let slice = std::str::from_utf8(&buf[start..=idx]).ok()?;
-                    return Some((slice, idx + 1));
+        let window = &after_colon[..after_colon.len().min(2048)];
+        if let Some(tok_key_pos) = window.find("\"token\"") {
+            let after_tok_key = &window[tok_key_pos + "\"token\"".len()..];
+            let after_tok_key = after_tok_key.trim_start();
+
+            if let Some(after_tok_colon) = after_tok_key.strip_prefix(':') {
+                let after_tok_colon = after_tok_colon.trim_start();
+                if let Some(after_quote) = after_tok_colon.strip_prefix('"') {
+                    if let Some(end) = after_quote.find('"') {
+                        let token = &after_quote[..end];
+                        if token.starts_with("eyJ") && token.len() > 50 {
+                            return Some(token.to_string());
+                        }
+                    }
                 }
             }
-            _ => {}
         }
+
+        search_from = pos + 1;
     }
 
     None
-}
-
-fn envelope_to_chat_message(env: VkEnvelope, seen_ids: &mut HashSet<u64>) -> Option<ChatMessage> {
-    if let Some(kind) = env.r#type.as_deref() {
-        if kind != "message" {
-            return None;
-        }
-    }
-
-    let payload = env.data?;
-    if payload.is_deleted.unwrap_or(false) {
-        return None;
-    }
-
-    if let Some(msg_id) = payload.id {
-        if !seen_ids.insert(msg_id) {
-            return None;
-        }
-    }
-
-    let text = render_segments(payload.data.as_deref().unwrap_or(&[]));
-    if text.trim().is_empty() {
-        return None;
-    }
-
-    let user = payload.author.or(payload.user);
-    let author = user
-        .as_ref()
-        .and_then(|u| {
-            u.display_name
-                .as_deref()
-                .or(u.nick.as_deref())
-                .or(u.name.as_deref())
-        })
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .unwrap_or("?")
-        .to_string();
-
-    let avatar_url = user.as_ref().and_then(|u| {
-        u.avatar_url
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(str::to_string)
-    });
-
-    let badges = collect_badges(user.as_ref());
-
-    Some(ChatMessage {
-        author,
-        text,
-        is_superchat: false,
-        amount: None,
-        is_member: false,
-        avatar_url,
-        badges,
-        superchat_color: None,
-        author_color: None,
-        platform: Some("vk".to_string()),
-    })
-}
-
-// Each VK segment `content` is typically a JSON-encoded array like `["text","unstyled",[]]`.
-fn render_segments(segments: &[VkSegment]) -> String {
-    let mut out = String::new();
-
-    for seg in segments {
-        let seg_type = seg.r#type.as_deref().unwrap_or("");
-        let decoded_text = seg
-            .content
-            .as_deref()
-            .and_then(decode_segment_content)
-            .unwrap_or_default();
-
-        if seg_type == "link" {
-            if !decoded_text.is_empty() {
-                out.push_str(&decoded_text);
-            } else if let Some(url) = seg.url.as_deref() {
-                out.push_str(url);
-            }
-        } else {
-            out.push_str(&decoded_text);
-        }
-    }
-
-    out
-}
-
-fn decode_segment_content(raw: &str) -> Option<String> {
-    if raw.is_empty() {
-        return Some(String::new());
-    }
-
-    if let Ok(Value::Array(arr)) = serde_json::from_str::<Value>(raw) {
-        return arr.first().and_then(Value::as_str).map(str::to_string);
-    }
-
-    Some(raw.to_string())
-}
-
-fn collect_badges(user: Option<&VkUser>) -> Vec<BadgeInfo> {
-    let mut out = Vec::new();
-    let Some(u) = user else {
-        return out;
-    };
-
-    if u.is_owner.unwrap_or(false) {
-        out.push(BadgeInfo {
-            label: "OWNER".to_string(),
-            icon_url: None,
-        });
-    }
-    if u.is_channel_moderator.unwrap_or(false) || u.is_chat_moderator.unwrap_or(false) {
-        out.push(BadgeInfo {
-            label: "MODERATOR".to_string(),
-            icon_url: None,
-        });
-    }
-
-    for list in [u.badges.as_deref(), u.roles.as_deref()]
-        .into_iter()
-        .flatten()
-    {
-        for item in list {
-            let label = item
-                .name
-                .as_deref()
-                .map(str::trim)
-                .unwrap_or("")
-                .to_string();
-            let icon_url = item
-                .small_url
-                .as_deref()
-                .map(str::trim)
-                .filter(|s| !s.is_empty())
-                .map(str::to_string);
-
-            if !label.is_empty() || icon_url.is_some() {
-                out.push(BadgeInfo { label, icon_url });
-            }
-        }
-    }
-
-    out
 }
