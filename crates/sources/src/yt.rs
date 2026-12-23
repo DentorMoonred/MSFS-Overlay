@@ -1,13 +1,45 @@
+//! YouTube chat watcher (InnerTube via brainrot).
+//!
+//! Settings: user enters a video ID (11 chars), `@handle`, `UC...` channel
+//! ID, or a youtube.com URL. Handle/URL is resolved to a channel ID from the
+//! public channel page HTML, then to an active live video ID via brainrot's
+//! `query_channel`.
+//!
+//! The chat itself is polled: brainrot's signaller hangs on live streams, so
+//! we drain the initial snapshot and reconnect every few seconds. Dedup via
+//! `seen_ids` prevents duplicate emissions across reconnects.
+
 use crate::yt_parser::handle_event;
 use brainrot::youtube::{
     Chat, ChatEvent, Client, RequestExecutor, Response, StreamChatMode, StreamContext,
     StreamStatus, query_channel,
 };
+use once_cell::sync::Lazy;
 use overlay_config::YoutubeSettings;
 use overlay_core::OverlayMessage;
+use std::collections::{HashMap, HashSet};
+use std::sync::Mutex;
+use std::time::Duration;
 use tokio::sync::{broadcast, watch};
 
-// ── HTTP executor ─────────────────────────────────────────
+/// Length of a YouTube video ID.
+const VIDEO_ID_LEN: usize = 11;
+/// Length of a YouTube channel ID (`UC` + 22 chars).
+const CHANNEL_ID_LEN: usize = 24;
+/// How many of the most recent messages from the initial snapshot to emit
+/// on each connect. brainrot's `initial_events()` returns a long tail of
+/// pre-connect history; we only want the last few to avoid flooding the
+/// overlay on every poll cycle.
+const INITIAL_SNAPSHOT_LIMIT: usize = 3;
+
+/// Cache: @handle (without `@`) -> resolved UC... channel ID.
+/// Only successful resolutions are cached; failures retry on next connect.
+static HANDLE_CACHE: Lazy<Mutex<HashMap<String, String>>> =
+    Lazy::new(|| Mutex::new(HashMap::new()));
+
+// --- HTTP executor for brainrot ---------------------------------------------
+
+/// Minimal `RequestExecutor` backed by `reqwest::Client`.
 #[derive(Debug, Default)]
 struct ReqwestExecutor(reqwest::Client);
 
@@ -26,11 +58,12 @@ impl RequestExecutor for ReqwestExecutor {
         Ok(ReqwestResponse(resp))
     }
 
-    async fn sleep(dur: std::time::Duration) {
+    async fn sleep(dur: Duration) {
         tokio::time::sleep(dur).await;
     }
 }
 
+/// `Response` wrapper for `reqwest::Response`.
 #[derive(Debug)]
 struct ReqwestResponse(reqwest::Response);
 
@@ -46,116 +79,124 @@ impl Response for ReqwestResponse {
     }
 }
 
-// ── Channel → video ID ────────────────────────────────────
-use once_cell::sync::Lazy;
-use std::collections::HashMap;
-use std::sync::Mutex;
+// --- Watcher ---------------------------------------------------------------
 
-// Cache: handle → UC... channel ID (or None if resolution failed)
-static HANDLE_CACHE: Lazy<Mutex<HashMap<String, Option<String>>>> =
-    Lazy::new(|| Mutex::new(HashMap::new()));
+pub fn spawn_youtube_watcher(
+    tx: broadcast::Sender<OverlayMessage>,
+    mut rx: watch::Receiver<YoutubeSettings>,
+) {
+    std::thread::spawn(move || {
+        let rt = match tokio::runtime::Runtime::new() {
+            Ok(r) => r,
+            Err(e) => {
+                eprintln!("[YouTube] runtime: {e}");
+                return;
+            }
+        };
 
-/// Resolves a YouTube @handle to a UC... channel ID by fetching
-/// the public channel page and extracting the channel's own externalId.
-async fn resolve_handle_to_channel_id(handle: &str) -> Result<String, String> {
-    let clean = handle.trim().trim_start_matches('@');
-    if clean.is_empty() {
-        return Err("Empty handle".to_string());
-    }
+        rt.block_on(async move {
+            loop {
+                let cfg = rx.borrow().clone();
 
-    if let Some(cached) = HANDLE_CACHE.lock().unwrap().get(clean).cloned() {
-        return cached.ok_or_else(|| format!("Handle @{} not found", clean));
-    }
+                if !cfg.enabled || cfg.channel.as_deref().unwrap_or("").is_empty() {
+                    println!("[YouTube] disabled or no channel set, waiting...");
+                    if rx.changed().await.is_err() {
+                        break;
+                    }
+                    continue;
+                }
 
-    let url = format!("https://www.youtube.com/@{}", clean);
-    let client = reqwest::Client::builder()
-        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
-        .timeout(std::time::Duration::from_secs(10))
-        .build()
-        .map_err(|e| e.to_string())?;
+                let channel = cfg.channel.clone().unwrap();
+                println!("[YouTube] connecting: {channel}");
 
-    let html = client
-        .get(&url)
-        .send()
-        .await
-        .map_err(|e| format!("Request failed: {e}"))?
-        .text()
-        .await
-        .map_err(|e| format!("Read failed: {e}"))?;
-
-    let channel_id = extract_channel_id_from_html(&html);
-
-    HANDLE_CACHE
-        .lock()
-        .unwrap()
-        .insert(clean.to_string(), channel_id.clone());
-
-    channel_id.ok_or_else(|| format!("Could not find channel ID for @{}", clean))
+                tokio::select! {
+                    _ = run_chat(tx.clone(), channel) => {
+                        println!("[YouTube] disconnected, retry in 5s");
+                        tokio::time::sleep(Duration::from_secs(5)).await;
+                    }
+                    _ = rx.changed() => {
+                        println!("[YouTube] config changed, reconnecting...");
+                    }
+                }
+            }
+        });
+    });
 }
 
-/// Extracts the channel's own UC... ID from YouTube channel page HTML.
-/// Priority: externalId > itemprop="identifier" > first channelId fallback.
-fn extract_channel_id_from_html(html: &str) -> Option<String> {
-    // Pattern 1: "externalId":"UC..."
-    if let Some(pos) = html.find("\"externalId\":\"") {
-        let rest = &html[pos + "\"externalId\":\"".len()..];
-        if let Some(end) = rest.find('"') {
-            let id = &rest[..end];
-            if id.starts_with("UC") && id.len() == 24 {
-                return Some(id.to_string());
-            }
-        }
-    }
+// --- Polling loop ----------------------------------------------------------
 
-    // Pattern 2: itemprop="identifier" content="UC..."
-    if let Some(pos) = html.find("itemprop=\"identifier\" content=\"") {
-        let rest = &html[pos + "itemprop=\"identifier\" content=\"".len()..];
-        if let Some(end) = rest.find('"') {
-            let id = &rest[..end];
-            if id.starts_with("UC") && id.len() == 24 {
-                return Some(id.to_string());
-            }
-        }
-    }
+async fn run_chat(tx: broadcast::Sender<OverlayMessage>, input: String) {
+    let mut seen_ids: HashSet<String> = HashSet::new();
 
-    // Fallback: first "channelId":"UC..." (may be a featured channel, but better than nothing)
-    if let Some(pos) = html.find("\"channelId\":\"") {
-        let rest = &html[pos + "\"channelId\":\"".len()..];
-        if let Some(end) = rest.find('"') {
-            let id = &rest[..end];
-            if id.starts_with("UC") && id.len() == 24 {
-                return Some(id.to_string());
-            }
+    // Resolve the input to a video ID once (may query a channel).
+    let resolve_client = Client::new(ReqwestExecutor::default());
+    let video_id = match resolve_video_id(&resolve_client, &input).await {
+        Ok(id) => id,
+        Err(e) => {
+            eprintln!("[YouTube] resolve error: {e}");
+            return;
         }
-    }
+    };
 
-    None
+    println!("[YouTube] polling loop starting for: {video_id}");
+
+    loop {
+        let executor = ReqwestExecutor::default();
+        let client = Client::new(executor);
+
+        let context = match StreamContext::new(client, &video_id, StreamChatMode::Top).await {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!("[YouTube] context error: {e}");
+                tokio::time::sleep(Duration::from_secs(8)).await;
+                continue;
+            }
+        };
+
+        let mut chat = match Chat::new(context).await {
+            Ok(c) => c,
+            Err(e) => {
+                eprintln!("[YouTube] chat init error: {e}");
+                tokio::time::sleep(Duration::from_secs(8)).await;
+                continue;
+            }
+        };
+
+        // Drain the snapshot of recent messages at connection time, but keep
+        // only the last INITIAL_SNAPSHOT_LIMIT — the rest is pre-connect
+        // history and would flood the overlay on every poll.
+        let mut initial: Vec<ChatEvent> = chat.initial_events().collect();
+        if initial.len() > INITIAL_SNAPSHOT_LIMIT {
+            initial = initial.split_off(initial.len() - INITIAL_SNAPSHOT_LIMIT);
+        }
+
+        let before = seen_ids.len();
+        for event in initial {
+            emit_event_dedup(event, &tx, &mut seen_ids);
+        }
+        let new_count = seen_ids.len() - before;
+
+        if new_count > 0 {
+            println!(
+                "[YouTube] poll: +{} new (total {})",
+                new_count,
+                seen_ids.len()
+            );
+        }
+
+        // Chat is dropped here at the end of the iteration, then recreated.
+        // This works around brainrot's signaller hanging on live streams.
+        tokio::time::sleep(Duration::from_secs(8)).await;
+    }
 }
 
-/// Queries a UC... channel ID for an active live stream and returns its video ID.
-async fn resolve_channel_to_video<E: RequestExecutor>(
-    client: &Client<E>,
-    channel_id: &str,
-) -> Result<String, String> {
-    println!("[YouTube] Querying channel streams: {channel_id}");
-    let streams = query_channel(channel_id, client)
-        .await
-        .map_err(|e| format!("query_channel: {e}"))?;
-
-    for s in streams {
-        if matches!(s.status(), StreamStatus::Live) {
-            println!("[YouTube] Found live: {} ({})", s.id(), s.title());
-            return Ok(s.id().to_string());
-        }
-    }
-    Err("No active live stream on this channel".to_string())
-}
+// --- Input resolver --------------------------------------------------------
 
 /// Resolves user input to an 11-char video ID.
-/// - 11-char ASCII → assumed video ID
-/// - @handle → resolve channel ID from HTML, then query live stream
-/// - UC... (24 chars) → query live stream directly
-/// - youtube.com URL → extract handle/ID and resolve
+/// - 11-char ASCII -> assumed video ID
+/// - @handle -> resolve channel ID from HTML, then query live stream
+/// - UC... (24 chars) -> query live stream directly
+/// - youtube.com URL -> extract handle/ID and resolve
 async fn resolve_video_id<E: RequestExecutor>(
     client: &Client<E>,
     input: &str,
@@ -163,7 +204,7 @@ async fn resolve_video_id<E: RequestExecutor>(
     let input = input.trim();
 
     // Already a video ID
-    if input.len() == 11 && input.is_ascii() {
+    if input.len() == VIDEO_ID_LEN && input.is_ascii() {
         return Ok(input.to_string());
     }
 
@@ -174,7 +215,7 @@ async fn resolve_video_id<E: RequestExecutor>(
     }
 
     // Channel ID (UC + 22 chars = 24 total)
-    if input.starts_with("UC") && input.len() == 24 {
+    if input.starts_with("UC") && input.len() == CHANNEL_ID_LEN {
         return resolve_channel_to_video(client, input).await;
     }
 
@@ -194,7 +235,7 @@ async fn resolve_video_id<E: RequestExecutor>(
             let rest = &input[pos + "/channel/".len()..];
             if let Some(end) = rest.find(|c| c == '/' || c == '?' || c == '&' || c == '#') {
                 let channel_id = &rest[..end];
-                if channel_id.starts_with("UC") && channel_id.len() == 24 {
+                if channel_id.starts_with("UC") && channel_id.len() == CHANNEL_ID_LEN {
                     return resolve_channel_to_video(client, channel_id).await;
                 }
             }
@@ -206,114 +247,110 @@ async fn resolve_video_id<E: RequestExecutor>(
     ))
 }
 
-// ── Watcher ───────────────────────────────────────────────
-pub fn spawn_youtube_watcher(
-    tx: broadcast::Sender<OverlayMessage>,
-    mut rx: watch::Receiver<YoutubeSettings>,
-) {
-    std::thread::spawn(move || {
-        let rt = match tokio::runtime::Runtime::new() {
-            Ok(r) => r,
-            Err(e) => {
-                eprintln!("[YouTube] runtime: {e}");
-                return;
-            }
-        };
-
-        rt.block_on(async move {
-            loop {
-                let cfg = rx.borrow().clone();
-
-                if !cfg.enabled || cfg.channel.as_deref().unwrap_or("").is_empty() {
-                    println!("[YouTube] Disabled or no channel set, waiting...");
-                    if rx.changed().await.is_err() {
-                        break;
-                    }
-                    continue;
-                }
-
-                let channel = cfg.channel.clone().unwrap();
-                println!("[YouTube] Connecting: {channel}");
-
-                tokio::select! {
-                    _ = run_chat(tx.clone(), channel) => {
-                        eprintln!("[YouTube] Stream ended, retry in 5s");
-                        tokio::time::sleep(std::time::Duration::from_secs(5)).await;
-                    }
-                    _ = rx.changed() => {
-                        println!("[YouTube] Config changed, reconnecting...");
-                    }
-                }
-            }
-        });
-    });
-}
-
-// ── Polling loop ──────────────────────────────────────────
-async fn run_chat(tx: broadcast::Sender<OverlayMessage>, input: String) {
-    let mut seen_ids: std::collections::HashSet<String> = std::collections::HashSet::new();
-
-    // Resolve the input to a video ID once (may query a channel).
-    let resolve_client = Client::new(ReqwestExecutor::default());
-    let video_id = match resolve_video_id(&resolve_client, &input).await {
-        Ok(id) => id,
-        Err(e) => {
-            eprintln!("[YouTube] resolve error: {e}");
-            return;
-        }
-    };
-
-    println!("[YouTube] Polling loop starting for: {video_id}");
-
-    loop {
-        let executor = ReqwestExecutor::default();
-        let client = Client::new(executor);
-
-        let context = match StreamContext::new(client, &video_id, StreamChatMode::Top).await {
-            Ok(c) => c,
-            Err(e) => {
-                eprintln!("[YouTube] context error: {e}");
-                tokio::time::sleep(std::time::Duration::from_secs(8)).await;
-                continue;
-            }
-        };
-
-        let mut chat = match Chat::new(context).await {
-            Ok(c) => c,
-            Err(e) => {
-                eprintln!("[YouTube] chat init error: {e}");
-                tokio::time::sleep(std::time::Duration::from_secs(8)).await;
-                continue;
-            }
-        };
-
-        // Drain the snapshot of recent messages at connection time.
-        let initial: Vec<ChatEvent> = chat.initial_events().collect();
-        let before = seen_ids.len();
-        for event in initial {
-            emit_event_dedup(event, &tx, &mut seen_ids);
-        }
-        let new_count = seen_ids.len() - before;
-
-        if new_count > 0 {
-            println!(
-                "[YouTube] poll: +{} new (total {})",
-                new_count,
-                seen_ids.len()
-            );
-        }
-
-        // Chat is dropped here at the end of the iteration, then recreated.
-        // This works around brainrot's signaller hanging on live streams.
-        tokio::time::sleep(std::time::Duration::from_secs(8)).await;
+/// Resolves a YouTube @handle to a UC... channel ID by fetching the public
+/// channel page and extracting the channel's own externalId.
+async fn resolve_handle_to_channel_id(handle: &str) -> Result<String, String> {
+    let clean = handle.trim().trim_start_matches('@');
+    if clean.is_empty() {
+        return Err("Empty handle".to_string());
     }
+
+    if let Some(cached) = HANDLE_CACHE.lock().unwrap().get(clean).cloned() {
+        return Ok(cached);
+    }
+
+    let url = format!("https://www.youtube.com/@{}", clean);
+    let client = reqwest::Client::builder()
+        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
+        .timeout(Duration::from_secs(10))
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    let html = client
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| format!("Request failed: {e}"))?
+        .text()
+        .await
+        .map_err(|e| format!("Read failed: {e}"))?;
+
+    let channel_id = extract_channel_id_from_html(&html)
+        .ok_or_else(|| format!("Could not find channel ID for @{}", clean))?;
+
+    HANDLE_CACHE
+        .lock()
+        .unwrap()
+        .insert(clean.to_string(), channel_id.clone());
+
+    Ok(channel_id)
 }
 
-// ── Dedup + emit ──────────────────────────────────────────
+/// Queries a UC... channel ID for an active live stream and returns its video ID.
+async fn resolve_channel_to_video<E: RequestExecutor>(
+    client: &Client<E>,
+    channel_id: &str,
+) -> Result<String, String> {
+    println!("[YouTube] querying channel streams: {channel_id}");
+    let streams = query_channel(channel_id, client)
+        .await
+        .map_err(|e| format!("query_channel: {e}"))?;
+
+    for s in streams {
+        if matches!(s.status(), StreamStatus::Live) {
+            println!("[YouTube] found live: {} ({})", s.id(), s.title());
+            return Ok(s.id().to_string());
+        }
+    }
+    Err("No active live stream on this channel".to_string())
+}
+
+/// Extracts the channel's own UC... ID from YouTube channel page HTML.
+/// Priority: externalId > itemprop="identifier" > first channelId fallback.
+fn extract_channel_id_from_html(html: &str) -> Option<String> {
+    // Pattern 1: "externalId":"UC..."
+    if let Some(pos) = html.find("\"externalId\":\"") {
+        let rest = &html[pos + "\"externalId\":\"".len()..];
+        if let Some(end) = rest.find('"') {
+            let id = &rest[..end];
+            if id.starts_with("UC") && id.len() == CHANNEL_ID_LEN {
+                return Some(id.to_string());
+            }
+        }
+    }
+
+    // Pattern 2: itemprop="identifier" content="UC..."
+    if let Some(pos) = html.find("itemprop=\"identifier\" content=\"") {
+        let rest = &html[pos + "itemprop=\"identifier\" content=\"".len()..];
+        if let Some(end) = rest.find('"') {
+            let id = &rest[..end];
+            if id.starts_with("UC") && id.len() == CHANNEL_ID_LEN {
+                return Some(id.to_string());
+            }
+        }
+    }
+
+    // Fallback: first "channelId":"UC..." (may be a featured channel, but
+    // better than nothing)
+    if let Some(pos) = html.find("\"channelId\":\"") {
+        let rest = &html[pos + "\"channelId\":\"".len()..];
+        if let Some(end) = rest.find('"') {
+            let id = &rest[..end];
+            if id.starts_with("UC") && id.len() == CHANNEL_ID_LEN {
+                return Some(id.to_string());
+            }
+        }
+    }
+
+    None
+}
+
+// --- Dedup + emit ----------------------------------------------------------
+
 fn emit_event_dedup(
     event: ChatEvent,
     tx: &broadcast::Sender<OverlayMessage>,
-    seen_ids: &mut std::collections::HashSet<String>,
+    seen_ids: &mut HashSet<String>,
 ) {
     let id = match &event {
         ChatEvent::Message { id, .. } => id.as_str(),

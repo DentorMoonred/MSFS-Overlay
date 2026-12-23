@@ -51,14 +51,32 @@ pub struct FlightPlanInfo {
     pub destination_metar_category: Option<String>,
     pub destination_atis: Option<String>,
     pub waypoints: Vec<Waypoint>,
-
 }
 
-/// Chat Message from YouTube Live Chat
+/// A segment of a chat message — plain text or an inline smile/emote image.
+#[derive(Debug, Clone, Serialize)]
+#[serde(tag = "type", rename_all = "lowercase")]
+pub enum TextSegment {
+    Text {
+        text: String,
+    },
+    Smile {
+        url: String,
+        name: String,
+        #[serde(default)]
+        animated: bool,
+    },
+}
+
+/// Chat Message from a chat source (VK / Twitch / YouTube)
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct ChatMessage {
     pub author: String,
+    /// Plain-text fallback (smiles rendered as `:name:` placeholders).
     pub text: String,
+    /// Structured content: text chunks and inline smile images.
+    /// If empty, frontend falls back to plain `text`.
+    pub segments: Vec<TextSegment>,
     pub is_superchat: bool,
     pub amount: Option<String>,
     pub is_member: bool,
@@ -78,7 +96,8 @@ pub enum OverlayMessage {
     Chat(ChatMessage),
     Status(StatusMessage),
 }
-/// Satus message for overlay from WebSocket
+
+/// Status message for overlay from WebSocket
 #[derive(Debug, Clone, Serialize)]
 pub struct StatusMessage {
     pub source: String,
@@ -89,7 +108,7 @@ pub struct StatusMessage {
 /// Badge information for chat messages
 #[derive(Debug, Clone, Serialize, Default)]
 pub struct BadgeInfo {
-    pub label: String,           // "MODERATOR", "OWNER"
+    pub label: String,            // "MODERATOR", "OWNER"
     pub icon_url: Option<String>, // icon URL if exists
 }
 

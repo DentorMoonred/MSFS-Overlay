@@ -1,5 +1,16 @@
-// YouTube ChatEvent -> ChatMessage parser.
+//! YouTube ChatEvent -> ChatMessage parser.
+//!
+//! Pure functions — no I/O. Converts brainrot's `ChatEvent` variants into
+//! `OverlayMessage::Chat` and forwards via broadcast.
+//!
+//! YouTube rich content (inline custom channel emojis) is not supported yet —
+//! `segments` is always empty, frontend falls back to plain `text`. Unicode
+//! emojis render fine as text.
+//!
+//! Badges without an icon URL from brainrot fall back to baked-in SVG icons
+//! from `crate::badges` (same icons used by VK/Twitch for consistency).
 
+use crate::badges::{ICON_MODERATOR, ICON_OWNER, ICON_SUBSCRIBER, ICON_VERIFIED};
 use brainrot::youtube::{ChatEvent, Run};
 use overlay_core::{BadgeInfo, ChatMessage, OverlayMessage};
 use tokio::sync::broadcast;
@@ -24,6 +35,7 @@ pub fn handle_event(event: ChatEvent, tx: &broadcast::Sender<OverlayMessage>) {
             let msg = ChatMessage {
                 author: author.name.unwrap_or(author.id),
                 text,
+                segments: Vec::new(),
                 is_superchat: superchat.is_some(),
                 amount: superchat.map(|s| s.amount),
                 is_member: false,
@@ -46,6 +58,7 @@ pub fn handle_event(event: ChatEvent, tx: &broadcast::Sender<OverlayMessage>) {
             let msg = ChatMessage {
                 author: user.name.unwrap_or(user.id),
                 text,
+                segments: Vec::new(),
                 is_superchat: false,
                 amount: None,
                 is_member: true,
@@ -68,6 +81,7 @@ pub fn handle_event(event: ChatEvent, tx: &broadcast::Sender<OverlayMessage>) {
             let msg = ChatMessage {
                 author: gifter.name.unwrap_or(gifter.id),
                 text,
+                segments: Vec::new(),
                 is_superchat: false,
                 amount: None,
                 is_member: true,
@@ -102,9 +116,29 @@ fn pick_avatar(avatars: &[brainrot::youtube::Image]) -> Option<String> {
 fn map_badges(badges: &[brainrot::youtube::AuthorBadge]) -> Vec<BadgeInfo> {
     badges
         .iter()
-        .map(|b| BadgeInfo {
-            label: b.icon_type.clone().unwrap_or_else(|| "MEMBER".to_string()),
-            icon_url: b.icon.first().map(|img| img.url.clone()),
+        .map(|b| {
+            let label = b.icon_type.clone().unwrap_or_else(|| "MEMBER".to_string());
+            let icon_from_api = b.icon.first().map(|img| img.url.clone());
+            let icon_url = icon_from_api.or_else(|| icon_for_label(&label));
+            BadgeInfo { label, icon_url }
         })
         .collect()
+}
+
+/// Fallback SVG icon for known YouTube badge labels. Used when brainrot's
+/// `icon` array is empty (which is common — YouTube delivers badge art via
+/// CSS, not always via JSON URLs).
+fn icon_for_label(label: &str) -> Option<String> {
+    let upper = label.to_uppercase();
+    if upper.contains("OWNER") {
+        Some(ICON_OWNER.to_string())
+    } else if upper.contains("MODERATOR") {
+        Some(ICON_MODERATOR.to_string())
+    } else if upper.contains("VERIFIED") {
+        Some(ICON_VERIFIED.to_string())
+    } else if upper.contains("MEMBER") {
+        Some(ICON_SUBSCRIBER.to_string())
+    } else {
+        None
+    }
 }
