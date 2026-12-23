@@ -21,6 +21,7 @@ pub struct Settings {
     /// Twitch settings
     #[serde(default)]
     pub twitch: TwitchSettings,
+    /// Vkontakte settings
     #[serde(default)]
     pub vk: VkSettings,
 }

@@ -192,6 +192,20 @@
 						<input type="text" id="tw-channel" placeholder="Channel name">
 					</div>
 
+					<h3 data-i18n="vk_chat">VK Live Chat</h3>
+					<label style="display:flex; align-items:center; gap:8px; margin-bottom:10px;">
+						<input type="checkbox" id="vk-enabled">
+							<span data-i18n="enable_vk_chat">Enable VK chat</span>
+						</label>
+					<label for="vk-channel" data-i18n="vk_channel">Stream ID (numeric, e.g. 00000000)</label>
+					<div class="config-row">
+						<input type="text" id="vk-channel" placeholder="00000000">
+					</div>
+					<label style="display: none;" for="vk-connect-token" data-i18n="vk_token">Connect token (JWT from browser Network tab)</label>
+					<div class="config-row" style="display: none;">
+						<input type="text" id="vk-connect-token" placeholder="eyJhbGciOiJIUzI1NiIs...">
+					</div>
+
 					<button class="save-btn" id="save-config" style="width: 100%;" data-i18n="config.save_btn">Save settings</button>
 					<div class="result" id="save-result"></div>
 				</div>

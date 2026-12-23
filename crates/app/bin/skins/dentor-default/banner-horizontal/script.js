@@ -1,4 +1,4 @@
-const SHOW_MS = 10000;         // донат висит 10 сек
+const SHOW_MS = 10000;         // Keep the donation visible for 10 seconds
 const FADE_MS = 600;
 const MAX_TEXT_LEN = 300;
 

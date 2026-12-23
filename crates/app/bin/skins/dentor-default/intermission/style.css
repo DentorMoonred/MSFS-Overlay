@@ -1,363 +1,341 @@
-/* SIMPLEICONS LIBRARY ICONS */
+/* =====================================
+   INTERMISSION — Overlay Skin
+   ===================================== */
+
+/* === SimpleIcons Library === */
 @import url("https://cdn.jsdelivr.net/npm/simple-icons-font@v16/font/simple-icons.min.css");
 
-/*************************
-           INTRO
- ************************/
-body {
-	background: url("bg.png") no-repeat center center fixed;
-    width: 100vw;
-    height: 100vh;
+/* === Reset & Base === */
+*, *::before, *::after {
+  box-sizing: border-box;
 }
 
-/* HERO */
+html, body {
+  width: 100vw;
+  height: 100vh;
+  overflow: hidden;
+  background: url("bg.png") no-repeat center center fixed;
+  background-size: cover;
+  background-position: center;
+}
+
+/* === Stage (Hero) === */
 .stage {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    background: rgba(24, 17, 35, 0.75);
-    backdrop-filter: blur(16px);
-    width: 100vw;
-    height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: rgb(24 17 35 / 0.75);
+  backdrop-filter: blur(16px);
+  width: 100vw;
+  height: 100vh;
 }
-/* STREAM TITLE */
+
+/* === Stream Title === */
 .title {
-    font-family: var(--font-flex);
-    font-variation-settings: "wght"200, "wdth"115, "opsz"64;
-    font-size: 64px;
-    line-height: 1;
-    color: var(--text);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 1rem;
-    text-transform: uppercase;
-    font-optical-sizing: auto;
-    font-weight: 250;
-    font-style: normal;
-    padding-bottom: 0.25em;
-    border-bottom: 2px solid var(--text);
-    letter-spacing: 0.2em;
-    width: 60vw;
-    margin:0 auto;
-    hyphens: auto;
+  font-family: var(--font-flex);
+  font-variation-settings: "wght" 200, "wdth" 115, "opsz" 64;
+  font-size: 64px;
+  line-height: 1;
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  text-transform: uppercase;
+  font-optical-sizing: auto;
+  font-weight: 250;
+  font-style: normal;
+  padding-bottom: 0.25em;
+  border-bottom: 2px solid var(--text);
+  letter-spacing: 0.2em;
+  width: 60vw;
+  margin: 0 auto;
+  hyphens: auto;
 }
-/* Subtitle Message */
+
+/* === Subtitle Message === */
 .subtitle {
-    font-family: var(--font-flex);
-    font-variation-settings: "wght"400, "wdth"110, "opsz"18;
-    align-items: center;
-    justify-content: center;
-    font-size: 16px;
-    line-height: 1.5;
-    color: var(--text);
-    text-transform: uppercase;
-    font-weight: 500;
-    font-style: normal;
-    padding: 1em;
-    letter-spacing: 0.3em;
-    word-spacing: 0.25em;
-    text-align: center;
-    width: 60vw;
-    margin:0 auto;
-    hyphens: auto;
+  font-family: var(--font-flex);
+  font-variation-settings: "wght" 400, "wdth" 110, "opsz" 18;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--text);
+  text-transform: uppercase;
+  font-weight: 500;
+  font-style: normal;
+  padding: 1em;
+  letter-spacing: 0.3em;
+  word-spacing: 0.25em;
+  text-align: center;
+  width: 60vw;
+  margin: 0 auto;
+  hyphens: auto;
 }
 
-/* FLIPPING CARD ROUTE */
+/* === Flipping Card Route === */
 .card-container {
-    display: grid;
-    gap: 1px;
-    grid-template-columns: repeat(9, 32px);
-    width: auto;
-    position: relative;
-    top: 20px;
-    min-width: 10%;
-    max-width: 50%;
-    margin: auto;
-    justify-content: center;
+  display: grid;
+  gap: 1px;
+  grid-template-columns: repeat(9, 32px);
+  width: auto;
+  position: relative;
+  top: 20px;
+  min-width: 10%;
+  max-width: 50%;
+  margin: auto;
+  justify-content: center;
 }
 
-/* CARDS */
+/* === Cards === */
 .card-item {
-    background-color: #1E1E1E;
-    background: linear-gradient(180deg, rgb(40, 40, 40) 0% 2%, rgb(35, 35, 35) 2% 49%, rgb(0, 0, 0) 50% 52%, rgb(45, 45, 45) 52%, rgb(50, 50, 50) 98%, rgb(30, 30, 30) 98% 100%);
-    border-radius: 5px;
-    padding: 0;
-    height: 42px;
-    border: 1px solid rgba(0, 0, 0, 0.5);
-    box-shadow: 0 0 4px -2px rgba(255, 255, 255, 0.5);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--text-muted);
-    font-family: var(--font-flex);
-    font-variant-numeric: tabular-nums;
-    font-weight: 400;
-    text-transform: uppercase;
-    font-size: 24px;
-    transition: transform 0.2s, opacity 0.2s;
+  background: linear-gradient(180deg, rgb(40 40 40 / 1) 0% 2%, rgb(35 35 35 / 1) 2% 49%, rgb(0 0 0 / 1) 50% 52%, rgb(45 45 45 / 1) 52%, rgb(50 50 50 / 1) 98%, rgb(30 30 30 / 1) 98% 100%);
+  border-radius: 5px;
+  padding: 0;
+  height: 42px;
+  border: 1px solid rgb(0 0 0 / 0.5);
+  box-shadow: 0 0 4px -2px rgb(255 255 255 / 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-muted);
+  font-family: var(--font-flex);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+  text-transform: uppercase;
+  font-size: 24px;
+  transition: transform 0.2s, opacity 0.2s;
 }
-
 .card-item.flap-sep {
-    opacity: 0.5;
+  opacity: 0.5;
 }
-
 .card-item.flipping {
-    transform: rotateX(90deg);
-    opacity: 0;
+  transform: rotateX(90deg);
+  opacity: 0;
 }
 
-/* FOOTER */
+/* === Footer === */
 .board-footer {
-    position: absolute;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    font-family: var(--font-serif);
-    font-weight: 400;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  font-family: var(--font-serif);
+  font-weight: 400;
 }
 .footer-links {
-    line-height: 1;
-    padding: 0.25em;
-    gap: 6px;
-    display: flex;
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: center;
-    text-transform: uppercase;
-    font-size: 18px;
-    margin: 0 30vw;
-    
-    color: transparent;
+  line-height: 1;
+  padding: 0.25em;
+  gap: 6px;
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  text-transform: uppercase;
+  font-size: 18px;
+  margin: 0 30vw;
+  color: rgb(0 0 0 / 0);
 }
 .footer-links div {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 4px;
-    background-clip: text;
-    text-box-trim: trim-both;   
-    line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background-clip: text;
+  text-box-trim: trim-both;
+  line-height: 1;
 }
 .footer-links span {
-    display: inline-flex;
-    font-family: var(--font-sans);
-    text-box-trim: trim-both;
-    text-box-edge: cap alphabetic;
-    font-size: 11px;
-    font-weight: 700;
-    background-clip: text;
+  display: inline-flex;
+  font-family: var(--font-sans);
+  text-box-trim: trim-both;
+  text-box-edge: cap alphabetic;
+  font-size: 11px;
+  font-weight: 700;
+  background-clip: text;
 }
 .footer-links div::before {
-    font-size: 12px;
-    display: inline-flex;
-    line-height: 1;
+  font-size: 12px;
+  display: inline-flex;
+  line-height: 1;
 }
-/* MEDIA IDENTITY COLORS */
-.footer-links .instagram {background: linear-gradient(45deg,#feda75 0%,#fa7e1e 25%,#d62976 50%,#962fbf 75%,#4f5bd5 100%); background-clip: text;}
-.footer-links .vkontake {background: rgb(0 119 255); background-clip: text;}
-.footer-links .youtube {background: rgb(255 0 51); background-clip: text;}
-.footer-links .facebook {background: rgb(8 102 255); background-clip: text;}
-.footer-links .twitch {background: rgb(145 70 255); background-clip: text;}
-.footer-links .patreon {background: rgb(238 187 163); background-clip: text;}
-.footer-links .discord {background: rgb(88 101 242); background-clip: text;}
-.footer-links .tiktok {background: rgb(37 244 238); background-clip: text;}
-.footer-links .x-twitter {background: rgb(255 255 255 / .5); background-clip: text;}
-/* BOTTOM HIGHLIGHT */
+/* === Media Identity Colors === */
+.footer-links .instagram { background: linear-gradient(45deg,rgb(254 218 117 / 1) 0%,rgb(250 126 30 / 1) 25%,rgb(214 41 118 / 1) 50%,rgb(150 47 191 / 1) 75%,rgb(79 91 213 / 1) 100%); background-clip: text; }
+.footer-links .vkontake { background: rgb(0 119 255 / 1); background-clip: text; }
+.footer-links .youtube { background: rgb(255 0 51 / 1); background-clip: text; }
+.footer-links .facebook { background: rgb(8 102 255 / 1); background-clip: text; }
+.footer-links .twitch { background: rgb(145 70 255 / 1); background-clip: text; }
+.footer-links .patreon { background: rgb(238 187 163 / 1); background-clip: text; }
+.footer-links .discord { background: rgb(88 101 242 / 1); background-clip: text; }
+.footer-links .tiktok { background: rgb(37 244 238 / 1); background-clip: text; }
+.footer-links .x-twitter { background: rgb(255 255 255 / 0.5); background-clip: text; }
+
+/* === Bottom Highlight === */
 .board-info {
-    line-height: 1;
-    padding: 1.25em;
-    gap: 8px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    text-transform: uppercase;
-    font-size: 9px;
-    color: color-mix(in srgb, var(--text) 50%, transparent);
-    font-family: var(--font-flex);
+  line-height: 1;
+  padding: 1.25em;
+  gap: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-transform: uppercase;
+  font-size: 9px;
+  color: color-mix(in srgb, var(--text) 50%, rgb(0 0 0 / 0));
+  font-family: var(--font-flex);
 }
 
-/* LIVE IN ACTION ICON */
+/* === Live In Action Icon === */
 .live-icon {
-    position: fixed;
-    bottom: 48px;
-    right: 64px;
-    font-size: 24px;
-    font-weight: 600;
-    line-height: 1;
-    color: rgba(255, 255, 255, .75);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: "Montserrat", sans-serif;
-    background: rgba(120, 0, 0, .75);
-    padding: 8px 12px;
-    border-radius: 16px;
-    corner-shape: squircle;
-    overflow: hidden;
+  position: fixed;
+  bottom: 48px;
+  right: 64px;
+  font-size: 24px;
+  font-weight: 600;
+  line-height: 1;
+  color: rgb(255 255 255 / 0.75);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Montserrat", sans-serif;
+  background: rgb(120 0 0 / 0.75);
+  padding: 8px 12px;
+  border-radius: 16px;
+  corner-shape: squircle;
+  overflow: hidden;
 }
-
 .live-icon::before {
-    content: '';
-    position: absolute;
-    top: 0;
-    left: -100%;
-    height: 100%;
-    width: 100%;
-    background: linear-gradient(110deg, rgba(255, 255, 255, 0) 20%, rgba(255, 255, 255, 0.6) 25% 30%, rgba(255, 255, 255, 0) 31% 40%, rgba(255, 255, 255, 0.6) 41% 75%, rgba(255, 255, 255, 0) 80%);
-    animation: shine 2500ms infinite ease-in-out;
-    mix-blend-mode: overlay;
-    filter: blur(4px);
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -100%;
+  height: 100%;
+  width: 100%;
+  background: linear-gradient(110deg, rgb(255 255 255 / 0) 20%, rgb(255 255 255 / 0.6) 25% 30%, rgb(255 255 255 / 0) 31% 40%, rgb(255 255 255 / 0.6) 41% 75%, rgb(255 255 255 / 0) 80%);
+  animation: shine 2500ms infinite ease-in-out;
+  mix-blend-mode: overlay;
+  filter: blur(4px);
 }
-
 .live-text {
-    margin-right: 8px;
+  margin-right: 8px;
 }
-
 .heartbeat {
-    width: 8px;
-    height: 8px;
-    background-color: rgba(255, 255, 255, 0.8);
-    border-radius: 50%;
-    animation: pulse 1100ms infinite ease-out;
+  width: 8px;
+  height: 8px;
+  background-color: rgb(255 255 255 / 0.8);
+  border-radius: 50%;
+  animation: pulse 1100ms infinite ease-out;
 }
-
 @keyframes pulse {
-
-    0%,
-    100% {
-        transform: scale(.75);
-    }
-    50% {
-        transform: scale(1.25);
-    }
+  0%, 100% { transform: scale(.75); }
+  50% { transform: scale(1.25); }
 }
-
 @keyframes shine {
-    0% {
-        left: -100%;
-    }
-    50% {
-        left: 100%;
-    }
-    100% {
-        left: 100%;
-    }
+  0% { left: -100%; }
+  50% { left: 100%; }
+  100% { left: 100%; }
 }
 
-/* ANNOUNCEMENTS */
+/* === Announcements === */
 .rotation-container {
-    position: relative;
-    top: 48px;
-    display: flex;
-    flex-direction: column;
-    gap: 12px;
-    width: 520px;
-    line-height: 1;
+  position: relative;
+  top: 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 520px;
+  line-height: 1;
 }
 
-/* Flight Cards */
+/* === Flight Cards === */
 .flight-card {
-    position: relative;
-    /* padding: 12px 16px; */
-    overflow: hidden;
-    border-radius: 16px;
-    corner-shape: squircle;
-    background-color: rgba(15, 15, 20, 0.85);
-    background-image: repeating-linear-gradient(120deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0.01) 10px, transparent 10px, transparent 20px);
-    font-family: var(--font-flex);
-    font-variation-settings: "wght" 500, "wdth" 100, "opsz" 80, "slnt" 0;
+  position: relative;
+  /* padding: 12px 16px; */
+  overflow: hidden;
+  border-radius: 16px;
+  corner-shape: squircle;
+  background-color: rgb(15 15 20 / 0.45);
+  background-image: repeating-linear-gradient(120deg, rgb(255 255 255 / 0.02), rgb(255 255 255 / 0.01) 10px, rgb(0 0 0 / 0) 10px, rgb(0 0 0 / 0) 20px);
+  font-family: var(--font-flex);
+  font-variation-settings: "wght" 500, "wdth" 100, "opsz" 80, "slnt" 0;
 }
-
-/* Active Flight */
 .flight-card.active {
-    background-color: color-mix(var(--yt-moderator) 10%, transparent);
+  background-color: color-mix(var(--yt-moderator) 10%, transparent);
 }
-
-/* Finished Flight */
 .flight-card.completed {
-    background-color: color-mix(var(--yt-owner) 10%, transparent);
+  background-color: color-mix(var(--yt-owner) 10%, transparent);
 }
-
-/* Upcoming Flight */
 .flight-card.upcoming {
-    background-color: color-mix(var(--yt-moderator) 10%, transparent);
+  background-color: color-mix(var(--yt-moderator) 10%, transparent);
 }
 
-/* Flight Meta (Top) */
-.flight-meta-top {
-    display: flex;
-    justify-content: space-between;
-    font-size: 12px;
-    text-transform: uppercase;
-    color: var(--text-muted);
-    padding: 12px 16px;
-    font-variant-numeric: tabular-nums;
-    width: 100%;
+/* === Flight Meta === */
+.flight-meta-top, .flight-meta-bottom {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  padding: 12px 16px;
+  font-variant-numeric: tabular-nums;
+  width: 100%;
 }
-/* Flight Meta (Bottom) */
 .flight-meta-bottom {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    font-size: 12px;
-    padding: 12px 16px;
+  align-items: center;
 }
 .flight-meta-bottom > span,
 .flight-meta-top > span {
-    flex-basis: calc(100% / 3);
-    text-align: center;
-    text-transform: uppercase;
-    color: var(--text-muted);
+  flex-basis: calc(100% / 3);
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--text-muted);
 }
 .flight-meta-bottom > span:first-child,
 .flight-meta-top > span:first-child {
-    text-align: left;
-    font-variant-numeric: normal;
-    font-variation-settings: "wght" 800, "wdth" 95, "opsz" 80, "slnt" -10;
-    color: var(--yt-moderator);
+  text-align: left;
+  font-variant-numeric: normal;
+  font-variation-settings: "wght" 800, "wdth" 95, "opsz" 80, "slnt" -10;
+  color: var(--yt-moderator);
 }
 .flight-meta-bottom > span:last-child,
 .flight-meta-top > span:last-child {
-    text-align: right;
+  text-align: right;
 }
 
 .flight-card .f-cities {
-    font-family: var(--font-flex);
-    font-variant-numeric: normal;
-    font-variation-settings: "wght" 500, "wdth" 100, "opsz" 80, "slnt" 0;
+  font-family: var(--font-flex);
+  font-variant-numeric: normal;
+  font-variation-settings: "wght" 500, "wdth" 100, "opsz" 80, "slnt" 0;
 }
 
-/* Airline Info */
+/* === Airline Info === */
 .airline-info .si {
-    position: absolute;
-    top: 8px;
-    left: 8px;
-    font-size: 106px;
-    color: rgba(255, 255, 225, 0.35);
-    mix-blend-mode: overlay;
-    filter: drop-shadow(4px 4px 2px rgba(0, 0, 0, 0.15));
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  font-size: 106px;
+  color: rgb(255 255 225 / 0.35);
+  mix-blend-mode: overlay;
+  filter: drop-shadow(4px 4px 2px rgb(0 0 0 / 0.15));
 }
 
-/* Flight Route (Main) */
+/* === Flight Route (Main) === */
 .flight-route-main {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 10px;
-    padding: 8px 16px 18px;
-    font-size: 22px;
-    font-weight: 500;
-    letter-spacing: 2px;
-    font-family: var(--font-flex);
-    font-variant-numeric: tabular-nums;
-    color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 8px 16px 18px;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: 2px;
+  font-family: var(--font-flex);
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
 }
 .flight-route-main .separator {
-    color: var(--text);
-    font-size: 16px;
+  color: var(--text);
+  font-size: 16px;
 }
-
-

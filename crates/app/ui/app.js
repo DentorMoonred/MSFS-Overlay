@@ -130,6 +130,12 @@ async function initTemplates() {
         document.getElementById('tw-enabled').checked = Boolean(settings.twitch.enabled);
         document.getElementById('tw-channel').value = settings.twitch.channel || '';
     }
+
+    if (settings.vk) {
+        document.getElementById('vk-enabled').checked = Boolean(settings.vk.enabled);
+        document.getElementById('vk-channel').value = settings.vk.channel || '';
+        document.getElementById('vk-connect-token').value = settings.vk.connect_token || '';
+    }
 }
 
 // --- Skin bar ---
@@ -294,6 +300,10 @@ $('#save-config').addEventListener('click', async () => {
         settings.twitch = settings.twitch || {};
         settings.twitch.enabled = document.getElementById('tw-enabled').checked;
         settings.twitch.channel = document.getElementById('tw-channel').value.trim() || null;
+        settings.vk = settings.vk || {};
+        settings.vk.enabled = document.getElementById('vk-enabled').checked;
+        settings.vk.channel = document.getElementById('vk-channel').value.trim() || null;
+        settings.vk.connect_token = document.getElementById('vk-connect-token').value.trim() || null;
 
         await invoke('save_settings', { settings });
 

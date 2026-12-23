@@ -7,22 +7,22 @@
 
 :root {
     /* Core Colors */
-    --primary:    rgba(54 52 50 / 1);
-    --secondary:  rgba(10 12 18 / 1);
-    --accent:     rgba(245 185 75 / 1);
+    --primary:    rgb(54 52 50 / 1);
+    --secondary:  rgb(10 12 18 / 1);
+    --accent:     rgb(245 185 75 / 1);
 
     /* Main Colors */
-    --bg: rgba(32 31 30 / 1); /* old one */
-    --bg: rgba(82 76 70 / .75);
-    --panel: rgba(54 52 50 / 1); /* old one */
-    --panel: rgba(110 102 95 / .55);
-    --text: rgba(245 185 75 / 1);
-    --text-muted: rgba(245 185 75 / .65);
-    --border: rgba(245 185 75 / .25);
+    --bg: rgb(32 31 30 / 1); /* old one */
+    --bg: rgb(82 76 70 / .75);
+    --panel: rgb(54 52 50 / 1); /* old one */
+    --panel: rgb(110 102 95 / .55);
+    --text: rgb(245 185 75 / 1);
+    --text-muted: rgb(245 185 75 / .65);
+    --border: rgb(245 185 75 / .25);
 
-    --service-info: rgba(30, 215, 255, 0.95);
-    --service-warning: rgba(245 185 75 / 0.95);
-    --service-error: rgba(245 75 75 / 0.95);
+    --service-info: rgb(30 215 255 / 0.95);
+    --service-warning: rgb(245 185 75 / 0.95);
+    --service-error: rgb(245 75 75 / 0.95);
 
     --font-main: "M PLUS Rounded 1c", sans-serif;
     --font-mono: "M PLUS 1 Code", monospace;
@@ -31,8 +31,8 @@
     --font-display: "M PLUS 1p", sans-serif;
 
     /* YouTube Colors */
-    --yt-owner: #ffd600;
-    --yt-moderator: #5e84f1;
-    --yt-verified: #aaaaaa;
-    --yt-member: #2ba640;
+    --yt-owner: rgb(255 214 0 / 1);
+    --yt-moderator: rgb(94 132 241 / 1);
+    --yt-verified: rgb(170 170 170 / 1);
+    --yt-member: rgb(43 166 64 / 1);
 }

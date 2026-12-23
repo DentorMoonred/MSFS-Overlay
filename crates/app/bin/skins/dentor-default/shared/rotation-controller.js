@@ -10,13 +10,13 @@ window.createFlightRotation = function (opts) {
     staggerMs = 80,
     mode = 'slide',
     poolHardExclude = [],
-    activeFixed = null,        // ← NEW: если хочется задать конкретный рейс руками
+    activeFixed = null,        // Optional fixed flight key
   } = opts;
 
   const poolKeys = Object.keys(pool).filter(k => !poolHardExclude.includes(k));
   const isFlip = mode === 'flip';
 
-  // ── Активная карточка: выбирается ОДИН раз и висит до перезагрузки ──
+  // The active card is selected once and remains fixed until reload.
   let activeKey = null;
 function pickActiveKey() {
   if (activeFixed && poolKeys.includes(activeFixed)) return activeFixed;
@@ -83,7 +83,7 @@ function pickActiveKey() {
     applyAnim('leave');
     await sleep(transitionMs + (randomCount - 1) * staggerMs + 50);
 
-    // hardExclude — активная карточка, softExclude — текущие две
+    // Exclude the active card and, when possible, the two currently displayed cards.
     const newKeys = pickRandomKeys(randomCount, [activeKey], currentKeys);
     renderRandom(newKeys);
 
@@ -107,7 +107,7 @@ function pickActiveKey() {
 
   return {
     init() {
-      activeKey = pickActiveKey();   // ← фиксируется здесь, один раз
+      activeKey = pickActiveKey();   // Select the fixed active card once.
       renderActive();
       start();
     },
