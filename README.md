@@ -4,13 +4,20 @@
 
 A lightweight, customizable streaming overlay suite for **Microsoft Flight Simulator 2024**, built with Rust and Tauri. Designed for flight sim streamers who want clean, native telemetry, live chat, and custom scene overlays in OBS Studio.
 
-## Features
+## Flight data monitornig features
 
 - **Flight Monitoring Top Bar:** Displays live flight data directly from the simulator via **SimConnect** alongside route and flight details from **SimBrief**.
 - **Live YouTube Chat:** Streams real-time YouTube chat messages into the overlay with role-based name colors and badge icons.
 - **Stream Scene Overlays:** Includes dedicated, aviation-themed screens for **Intro**, **Intermission**, and **Outro**.
 - **Custom Templates & Styling:** Modular template registry allowing CSS/HTML customization for your stream aesthetic.
 - **Lightweight & Native:** Built on a modular Rust workspace (`crates/*`) with a Tauri UI and an embedded local HTTP server for low-latency OBS Browser Sources.
+
+## Chat features
+
+- Anonymous chat ingestion for **VK Live**, **Twitch**, and **YouTube Live** — **no account login needed**.
+- Inline emote rendering for VK and Twitch chat messages.
+- Unified status badges (broadcaster, moderator, verified, subscriber) across all three platforms.
+- Automatic Twitch avatar lookup.
 
 ## Quick Start (Installation)
 
