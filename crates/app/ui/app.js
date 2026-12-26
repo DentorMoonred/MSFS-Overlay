@@ -366,4 +366,33 @@ function updatePreviewScales() {
     });
 }
 
+async function checkForUpdates() {
+    try {
+        const info = await window.__TAURI__.core.invoke('check_for_updates');
+        if (!info) return;
+
+        const bar = document.getElementById('update-bar');
+        const text = document.getElementById('update-text');
+        const btn = document.getElementById('update-btn');
+
+        text.textContent = `Availible new version ${info.version}`;
+
+        btn.addEventListener('click', async () => {
+            try {
+                await window.__TAURI__.core.invoke('open_url', { url: info.url });
+            } catch (e) {
+                console.error('open_url failed:', e);
+            }
+        });
+
+        bar.classList.remove('hidden');
+    } catch (e) {
+        console.error('update check failed:', e);
+    }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+    setTimeout(checkForUpdates, 1500);
+});
+
 window.addEventListener('resize', updatePreviewScales);

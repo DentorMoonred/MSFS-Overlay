@@ -22,7 +22,6 @@ pub async fn resolve_twitch_avatar(username: &str) -> Option<String> {
     }
 
     let client = reqwest::Client::builder()
-        .redirect(reqwest::redirect::Policy::limited(3))
         .timeout(Duration::from_secs(5))
         .build()
         .ok()?;
@@ -33,7 +32,6 @@ pub async fn resolve_twitch_avatar(username: &str) -> Option<String> {
     try_ivr(&client, username).await
 }
 
-/// decapi.me returns the avatar URL as a plain-text body.
 async fn try_decapi(client: &reqwest::Client, username: &str) -> Option<String> {
     let url = format!("https://decapi.me/twitch/avatar/{}", username);
     let resp = client.get(&url).send().await.ok()?;
@@ -49,7 +47,6 @@ async fn try_decapi(client: &reqwest::Client, username: &str) -> Option<String> 
     }
 }
 
-/// ivr.fi returns JSON: `[{"logo": "https://static-cdn.jtvnw.net/..."}]`.
 async fn try_ivr(client: &reqwest::Client, username: &str) -> Option<String> {
     let url = format!("https://api.ivr.fi/v2/twitch/user?login={}", username);
     let resp = client.get(&url).send().await.ok()?;
@@ -57,13 +54,10 @@ async fn try_ivr(client: &reqwest::Client, username: &str) -> Option<String> {
         return None;
     }
     let json: serde_json::Value = resp.json().await.ok()?;
-    let logo = json
-        .as_array()?
-        .first()?
-        .get("logo")?
-        .as_str()?;
+    let logo = json.as_array()?.first()?.get("logo")?.as_str()?;
     if logo.is_empty() {
-        return None;
+        None
+    } else {
+        Some(logo.to_string())
     }
-    Some(logo.to_string())
 }

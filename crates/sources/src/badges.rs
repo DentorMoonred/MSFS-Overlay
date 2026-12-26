@@ -23,3 +23,15 @@ pub const ICON_VERIFIED: &str =
 /// Subscriber / VIP.
 pub const ICON_SUBSCRIBER: &str =
     "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23E91E63' d='M8 1.5l2 4.2 4.6.6-3.3 3.2.8 4.6L8 11.9l-4.1 2.2.8-4.6L1.4 6.3 6 5.7z'/%3E%3C/svg%3E";
+
+/// Twitch VIP (channel VIP).
+pub const ICON_VIP_TWITCH: &str =
+    "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%239146FF' d='M8 1l6 7-6 7-6-7z'/%3E%3C/svg%3E";
+
+/// VK VIP.
+pub const ICON_VIP_VK: &str =
+    "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%230077FF' d='M8 1l6 7-6 7-6-7z'/%3E%3C/svg%3E";
+
+/// YouTube VIP (member).
+pub const ICON_VIP_YOUTUBE: &str =
+    "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23FF0000' d='M8 1l6 7-6 7-6-7z'/%3E%3C/svg%3E";

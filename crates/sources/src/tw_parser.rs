@@ -1,175 +1,284 @@
-//! Twitch ChatEvent -> ChatMessage parser.
+//! Twitch IRC -> ChatMessage parser.
 //!
-//! Converts brainrot's `ChatEvent` variants into `OverlayMessage::Chat`.
-//! Avatar resolution is delegated to `crate::icon_resolve` so this module
-//! stays pure (no direct network I/O).
+//! Parses raw IRC lines from Twitch chat (tags + prefix + command + params +
+//! trailing) into `ChatMessage`. Only `PRIVMSG` is handled; other commands
+//! (`USERNOTICE`, `CLEARCHAT`, `PING`, `JOIN`, etc.) are ignored or handled
+//! in `tw.rs`.
 //!
-//! Twitch emotes are resolved from `MessageSegment::Emote { id }` into
-//! inline `Smile` segments using the Twitch v2 emote CDN URL.
-//!
-//! Twitch IRC does not deliver badge image URLs to anonymous clients — it
-//! only gives role info. We map roles to baked-in SVG icons from
-//! `crate::badges` for consistency with VK and YouTube.
+//! Pure functions — no I/O. Avatar resolution is done by `tw.rs`.
 
-use crate::badges::{ICON_MODERATOR, ICON_OWNER};
-use crate::icon_resolve::resolve_twitch_avatar;
-use brainrot::twitch::{ChatEvent, MessageSegment, User, UserRole};
-use overlay_core::{BadgeInfo, ChatMessage, OverlayMessage, TextSegment};
-use tokio::sync::broadcast;
+use crate::badges::{
+    ICON_MODERATOR, ICON_OWNER, ICON_SUBSCRIBER, ICON_VERIFIED, ICON_VIP_TWITCH,
+};
+use overlay_core::{BadgeInfo, ChatMessage, TextSegment};
+use std::collections::{HashMap, HashSet};
 
-pub async fn handle_event(event: ChatEvent, tx: &broadcast::Sender<OverlayMessage>) {
-    match event {
-        ChatEvent::Message { user, contents, .. } => {
-            let (text, segments) = render_segments(&contents);
-            if text.trim().is_empty() {
-                return;
-            }
+/// A parsed IRC line: tags, prefix, command, params, trailing.
+pub struct IrcMessage {
+    pub tags: HashMap<String, String>,
+    pub prefix: Option<String>,
+    pub command: String,
+    pub params: Vec<String>,
+    pub trailing: Option<String>,
+}
 
-            let avatar_url = resolve_twitch_avatar(&user.username).await;
-            let msg = build_chat_message(user, text, segments, false, None, avatar_url);
-            let _ = tx.send(OverlayMessage::Chat(msg));
-        }
-        ChatEvent::SendBits {
-            user,
-            bits,
-            segments,
-            ..
-        } => {
-            let (mut text, mut segs) = render_segments(&segments);
-            let amount_str = format!("{} bits", bits.get());
-            if text.trim().is_empty() {
-                text = amount_str.clone();
-            } else {
-                text.push_str(&format!(" ({amount_str})"));
-                segs.push(TextSegment::Text {
-                    text: format!(" ({amount_str})"),
-                });
-            }
-
-            let avatar_url = resolve_twitch_avatar(&user.username).await;
-            let msg = build_chat_message(user, text, segs, true, Some(amount_str), avatar_url);
-            let _ = tx.send(OverlayMessage::Chat(msg));
-        }
-        ChatEvent::MemberChunk { .. } | ChatEvent::EndOfMembers => {}
+impl IrcMessage {
+    pub fn tag(&self, key: &str) -> Option<&str> {
+        self.tags.get(key).map(|s| s.as_str())
     }
 }
 
-fn build_chat_message(
-    user: User,
-    text: String,
-    segments: Vec<TextSegment>,
-    is_superchat: bool,
-    amount: Option<String>,
-    avatar_url: Option<String>,
-) -> ChatMessage {
-    let badges = map_user_badges(&user);
-    let is_member = user.sub_months.is_some();
+/// Parse a raw IRC line into `IrcMessage`.
+/// Returns `None` for empty lines or lines without a command.
+pub fn parse_irc_line(line: &str) -> Option<IrcMessage> {
+    let mut rest = line.trim_end_matches(['\r', '\n']);
+    if rest.is_empty() {
+        return None;
+    }
 
-    let superchat_color = if is_superchat {
-        user.display_color
-            .map(|c| format!("#{:06X}", c & 0x00FF_FFFF))
-            .or_else(|| Some("#9146FF".to_string()))
-    } else {
-        None
+    let mut tags = HashMap::new();
+    if let Some(after_at) = rest.strip_prefix('@') {
+        let (tag_part, remainder) = match after_at.find(' ') {
+            Some(pos) => (&after_at[..pos], &after_at[pos + 1..]),
+            None => return None,
+        };
+        for pair in tag_part.split(';') {
+            if let Some(eq) = pair.find('=') {
+                let key = &pair[..eq];
+                let value = unescape_tag_value(&pair[eq + 1..]);
+                tags.insert(key.to_string(), value);
+            } else if !pair.is_empty() {
+                tags.insert(pair.to_string(), String::new());
+            }
+        }
+        rest = remainder;
+    }
+
+    let mut prefix = None;
+    if let Some(after_colon) = rest.strip_prefix(':') {
+        let (prefix_part, remainder) = match after_colon.find(' ') {
+            Some(pos) => (&after_colon[..pos], &after_colon[pos + 1..]),
+            None => return None,
+        };
+        prefix = Some(prefix_part.to_string());
+        rest = remainder;
+    }
+
+    // Split into head + trailing
+    let (head, trailing) = match rest.find(" :") {
+        Some(pos) => (&rest[..pos], Some(rest[pos + 2..].to_string())),
+        None => (rest, None),
     };
 
-    let author_color = user
-        .display_color
-        .map(|c| format!("#{:06X}", c & 0x00FF_FFFF));
+    let mut parts = head.split(' ');
+    let command = parts.next()?.to_string();
+    if command.is_empty() {
+        return None;
+    }
+    let params: Vec<String> = parts.map(|s| s.to_string()).collect();
 
-    let author = if user.display_name.trim().is_empty() {
-        user.username.clone()
-    } else {
-        user.display_name.clone()
-    };
+    Some(IrcMessage {
+        tags,
+        prefix,
+        command,
+        params,
+        trailing,
+    })
+}
 
-    ChatMessage {
+/// Unescape Twitch IRC tag values: `\:` -> `;`, `\s` -> space, `\\` -> `\`,
+/// `\r` -> CR, `\n` -> LF.
+fn unescape_tag_value(raw: &str) -> String {
+    let mut out = String::with_capacity(raw.len());
+    let mut chars = raw.chars();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            match chars.next() {
+                Some(':') => out.push(';'),
+                Some('s') => out.push(' '),
+                Some('\\') => out.push('\\'),
+                Some('r') => out.push('\r'),
+                Some('n') => out.push('\n'),
+                Some(other) => {
+                    out.push('\\');
+                    out.push(other);
+                }
+                None => out.push('\\'),
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// Parse a `PRIVMSG` IRC line into a `ChatMessage`.
+/// Returns `None` for non-PRIVMSG commands, empty text, and duplicates.
+/// `avatar_url` is left `None` — `tw.rs` fills it asynchronously.
+pub fn parse_privmsg(msg: &IrcMessage, seen_ids: &mut HashSet<String>) -> Option<ChatMessage> {
+    if msg.command != "PRIVMSG" {
+        return None;
+    }
+
+    let text = msg.trailing.as_deref().unwrap_or("");
+    if text.trim().is_empty() {
+        return None;
+    }
+
+    if let Some(id) = msg.tag("id") {
+        if !seen_ids.insert(id.to_string()) {
+            return None;
+        }
+    }
+
+    let author = msg
+        .tag("display-name")
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .unwrap_or("?")
+        .to_string();
+
+    let author_color = msg
+        .tag("color")
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_string);
+
+    let badges = parse_badges(msg.tag("badges").unwrap_or(""));
+    let segments = parse_emotes(text, msg.tag("emotes").unwrap_or(""));
+
+    Some(ChatMessage {
         author,
-        text,
+        text: text.to_string(),
         segments,
-        is_superchat,
-        amount,
-        is_member,
-        avatar_url,
+        is_superchat: false,
+        amount: None,
+        is_member: msg.tag("subscriber") == Some("1"),
+        avatar_url: None,
         badges,
-        superchat_color,
+        superchat_color: None,
         author_color,
         platform: Some("twitch".to_string()),
-    }
+    })
 }
 
-/// Build plain text and segments from Twitch message segments.
-///
-/// Text -> `TextSegment::Text`. Emote -> `TextSegment::Smile` with the Twitch
-/// v2 emote CDN URL (dark background, 1.0 size — inline).
-fn render_segments(segments: &[MessageSegment]) -> (String, Vec<TextSegment>) {
-    let mut text = String::new();
-    let mut out_segments = Vec::new();
-    for seg in segments {
-        match seg {
-            MessageSegment::Text { text: t } => {
-                text.push_str(t);
+/// Parse Twitch badges tag: `broadcaster/1,subscriber/12,premium/1`.
+/// Unknown badges are skipped silently.
+fn parse_badges(raw: &str) -> Vec<BadgeInfo> {
+    let mut out = Vec::new();
+    for part in raw.split(',') {
+        if part.is_empty() {
+            continue;
+        }
+        let name = match part.split('/').next() {
+            Some(n) if !n.is_empty() => n,
+            _ => continue,
+        };
+        let (label, icon) = match name {
+            "broadcaster" => ("BROADCASTER", ICON_OWNER),
+            "moderator" => ("MOD", ICON_MODERATOR),
+            "vip" => ("VIP", ICON_VIP_TWITCH),
+            "subscriber" => ("SUB", ICON_SUBSCRIBER),
+            "partner" => ("PARTNER", ICON_VERIFIED),
+            "staff" | "admin" | "global_mod" => ("STAFF", ICON_MODERATOR),
+            _ => continue,
+        };
+        out.push(BadgeInfo {
+            label: label.to_string(),
+            icon_url: Some(icon.to_string()),
+        });
+    }
+    out
+}
+
+/// Parse Twitch emotes tag and build `TextSegment` list.
+/// Format: `25:0-4,6-10/1902:12-16` — byte offsets, inclusive.
+/// Falls back to a single `Text` segment when no emotes are present.
+fn parse_emotes(text: &str, raw: &str) -> Vec<TextSegment> {
+    if raw.is_empty() {
+        return vec![TextSegment::Text {
+            text: text.to_string(),
+        }];
+    }
+
+    let mut ranges: Vec<(usize, usize, String)> = Vec::new();
+    for part in raw.split('/') {
+        let mut it = part.split(':');
+        let id = match it.next() {
+            Some(i) if !i.is_empty() => i,
+            _ => continue,
+        };
+        let positions = match it.next() {
+            Some(p) => p,
+            None => continue,
+        };
+        for pos in positions.split(',') {
+            let mut pp = pos.split('-');
+            let start = match pp.next().and_then(|s| s.parse::<usize>().ok()) {
+                Some(s) => s,
+                None => continue,
+            };
+            let end = match pp.next().and_then(|s| s.parse::<usize>().ok()) {
+                Some(e) => e,
+                None => continue,
+            };
+            ranges.push((start, end, id.to_string()));
+        }
+    }
+
+    if ranges.is_empty() {
+        return vec![TextSegment::Text {
+            text: text.to_string(),
+        }];
+    }
+
+    ranges.sort_by_key(|(s, _, _)| *s);
+
+    let mut segments = Vec::new();
+    let mut cursor = 0usize;
+
+    for (start, end, id) in ranges {
+        if start < cursor || end < start {
+            continue;
+        }
+        if start > cursor {
+            if let Some(t) = text.get(cursor..start) {
                 if !t.is_empty() {
-                    out_segments.push(TextSegment::Text { text: t.clone() });
+                    segments.push(TextSegment::Text {
+                        text: t.to_string(),
+                    });
                 }
             }
-            MessageSegment::Emote { name, id } => {
-                text.push_str(&format!(":{}:", name));
-                out_segments.push(TextSegment::Smile {
-                    url: twitch_emote_url(id),
-                    name: name.clone(),
-                    animated: false,
+        }
+        let name = text.get(start..=end).unwrap_or("").to_string();
+        segments.push(TextSegment::Smile {
+            url: twitch_emote_url(&id),
+            name,
+            animated: false,
+        });
+        cursor = end + 1;
+    }
+
+    if cursor < text.len() {
+        if let Some(t) = text.get(cursor..) {
+            if !t.is_empty() {
+                segments.push(TextSegment::Text {
+                    text: t.to_string(),
                 });
             }
         }
     }
-    (text, out_segments)
-}
 
-/// Build a Twitch v2 emote CDN URL.
-///
-/// brainrot's docs say to use `emotesv2_{id}`, but numeric legacy emote IDs
-/// (e.g. Kappa = 25) must be used as-is. Heuristic:
-/// - numeric ID -> use directly
-/// - ID already has `emotesv2_` prefix -> use directly
-/// - otherwise -> add `emotesv2_` prefix
-fn twitch_emote_url(id: &str) -> String {
-    let full_id = if id.chars().all(|c| c.is_ascii_digit()) {
-        id.to_string()
-    } else if id.starts_with("emotesv2_") {
-        id.to_string()
+    if segments.is_empty() {
+        vec![TextSegment::Text {
+            text: text.to_string(),
+        }]
     } else {
-        format!("emotesv2_{id}")
-    };
-    format!("https://static-cdn.jtvnw.net/emoticons/v2/{full_id}/default/dark/1.0")
+        segments
+    }
 }
 
-fn map_user_badges(user: &User) -> Vec<BadgeInfo> {
-    let mut out = Vec::new();
-
-    match user.role {
-        UserRole::Normal => {}
-        UserRole::Broadcaster => out.push(BadgeInfo {
-            label: "BROADCASTER".to_string(),
-            icon_url: Some(ICON_OWNER.to_string()),
-        }),
-        UserRole::Moderator => out.push(BadgeInfo {
-            label: "MOD".to_string(),
-            icon_url: Some(ICON_MODERATOR.to_string()),
-        }),
-        UserRole::GlobalModerator => out.push(BadgeInfo {
-            label: "GLOBAL_MOD".to_string(),
-            icon_url: Some(ICON_MODERATOR.to_string()),
-        }),
-        UserRole::TwitchAdmin => out.push(BadgeInfo {
-            label: "ADMIN".to_string(),
-            icon_url: Some(ICON_MODERATOR.to_string()),
-        }),
-        UserRole::TwitchStaff => out.push(BadgeInfo {
-            label: "STAFF".to_string(),
-            icon_url: Some(ICON_MODERATOR.to_string()),
-        }),
-    }
-
-    out
+/// Twitch v2 emote CDN URL — dark background (for dark chat overlay), 1.0 size.
+fn twitch_emote_url(id: &str) -> String {
+    format!("https://static-cdn.jtvnw.net/emoticons/v2/{id}/default/dark/1.0")
 }

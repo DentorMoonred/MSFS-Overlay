@@ -1,85 +1,40 @@
-//! YouTube chat watcher (InnerTube via brainrot).
+//! YouTube chat watcher (InnerTube).
 //!
-//! Settings: user enters a video ID (11 chars), `@handle`, `UC...` channel
-//! ID, or a youtube.com URL. Handle/URL is resolved to a channel ID from the
-//! public channel page HTML, then to an active live video ID via brainrot's
-//! `query_channel`.
+//! No brainrot — everything is our own:
+//!   * resolve video ID via `youtube.com/@<handle>/live` or
+//!     `youtube.com/channel/<id>/live` — redirect (old behaviour) OR
+//!     HTML fallback: `<meta itemprop="videoId">` / `ytInitialPlayerResponse`
+//!   * fetch `live_chat` page -> extract `ytInitialData`, API key, client version
+//!   * poll `get_live_chat` with `continuation` -> parse actions -> next continuation
 //!
-//! The chat itself is polled: brainrot's signaller hangs on live streams, so
-//! we drain the initial snapshot and reconnect every few seconds. Dedup via
-//! `seen_ids` prevents duplicate emissions across reconnects.
+//! API shape check: on the first successful response we verify that
+//! `continuationContents.liveChatContinuation` is present. If not, log a
+//! single error and bail — the program will wait for an update rather than
+//! trying to adapt at runtime.
 
-use crate::yt_parser::handle_event;
-use brainrot::youtube::{
-    Chat, ChatEvent, Client, RequestExecutor, Response, StreamChatMode, StreamContext,
-    StreamStatus, query_channel,
-};
-use once_cell::sync::Lazy;
+use crate::yt_parser::parse_actions;
 use overlay_config::YoutubeSettings;
 use overlay_core::OverlayMessage;
-use std::collections::{HashMap, HashSet};
-use std::sync::Mutex;
+use serde_json::Value;
+use std::collections::HashSet;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tokio::sync::{broadcast, watch};
 
-/// Length of a YouTube video ID.
 const VIDEO_ID_LEN: usize = 11;
-/// Length of a YouTube channel ID (`UC` + 22 chars).
-const CHANNEL_ID_LEN: usize = 24;
-/// How many of the most recent messages from the initial snapshot to emit
-/// on each connect. brainrot's `initial_events()` returns a long tail of
-/// pre-connect history; we only want the last few to avoid flooding the
-/// overlay on every poll cycle.
 const INITIAL_SNAPSHOT_LIMIT: usize = 3;
+const RECONNECT_DELAY: Duration = Duration::from_secs(5);
+const DEFAULT_POLL_MS: u64 = 5000;
 
-/// Cache: @handle (without `@`) -> resolved UC... channel ID.
-/// Only successful resolutions are cached; failures retry on next connect.
-static HANDLE_CACHE: Lazy<Mutex<HashMap<String, String>>> =
-    Lazy::new(|| Mutex::new(HashMap::new()));
+/// Public web InnerTube API key, used as fallback if not found in HTML.
+const FALLBACK_API_KEY: &str = "AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8";
 
-// --- HTTP executor for brainrot ---------------------------------------------
+const BROWSER_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) \
+    AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
-/// Minimal `RequestExecutor` backed by `reqwest::Client`.
-#[derive(Debug, Default)]
-struct ReqwestExecutor(reqwest::Client);
+static SHAPE_ERROR_LOGGED: AtomicBool = AtomicBool::new(false);
 
-impl RequestExecutor for ReqwestExecutor {
-    type Response = ReqwestResponse;
-    type Error = reqwest::Error;
-
-    async fn make_request(
-        &self,
-        req: http::Request<bytes::Bytes>,
-    ) -> Result<Self::Response, Self::Error> {
-        let reqwest_req = req
-            .try_into()
-            .expect("Failed to convert http::Request to reqwest::Request");
-        let resp = self.0.execute(reqwest_req).await?;
-        Ok(ReqwestResponse(resp))
-    }
-
-    async fn sleep(dur: Duration) {
-        tokio::time::sleep(dur).await;
-    }
-}
-
-/// `Response` wrapper for `reqwest::Response`.
-#[derive(Debug)]
-struct ReqwestResponse(reqwest::Response);
-
-impl Response for ReqwestResponse {
-    type Error = reqwest::Error;
-
-    fn status_code(&self) -> u16 {
-        self.0.status().as_u16()
-    }
-
-    async fn recv_chunk(&mut self) -> Result<Option<bytes::Bytes>, Self::Error> {
-        self.0.chunk().await
-    }
-}
-
-// --- Watcher ---------------------------------------------------------------
+// --- Watcher ---
 
 pub fn spawn_youtube_watcher(
     tx: broadcast::Sender<OverlayMessage>,
@@ -112,7 +67,7 @@ pub fn spawn_youtube_watcher(
                 tokio::select! {
                     _ = run_chat(tx.clone(), channel) => {
                         println!("[YouTube] disconnected, retry in 5s");
-                        tokio::time::sleep(Duration::from_secs(5)).await;
+                        tokio::time::sleep(RECONNECT_DELAY).await;
                     }
                     _ = rx.changed() => {
                         println!("[YouTube] config changed, reconnecting...");
@@ -123,14 +78,22 @@ pub fn spawn_youtube_watcher(
     });
 }
 
-// --- Polling loop ----------------------------------------------------------
-
 async fn run_chat(tx: broadcast::Sender<OverlayMessage>, input: String) {
     let mut seen_ids: HashSet<String> = HashSet::new();
 
-    // Resolve the input to a video ID once (may query a channel).
-    let resolve_client = Client::new(ReqwestExecutor::default());
-    let video_id = match resolve_video_id(&resolve_client, &input).await {
+    let http = match reqwest::Client::builder()
+        .user_agent(BROWSER_UA)
+        .timeout(Duration::from_secs(15))
+        .build()
+    {
+        Ok(c) => c,
+        Err(e) => {
+            eprintln!("[YouTube] http client: {e}");
+            return;
+        }
+    };
+
+    let video_id = match resolve_video_id(&http, &input).await {
         Ok(id) => id,
         Err(e) => {
             eprintln!("[YouTube] resolve error: {e}");
@@ -138,105 +101,103 @@ async fn run_chat(tx: broadcast::Sender<OverlayMessage>, input: String) {
         }
     };
 
-    println!("[YouTube] polling loop starting for: {video_id}");
+    println!("[YouTube] chat for video: {video_id}");
+
+    let (api_key, client_version, mut continuation, initial_actions) =
+        match fetch_live_chat_initial(&http, &video_id).await {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("[YouTube] initial fetch error: {e}");
+                return;
+            }
+        };
+
+    println!("[YouTube] initial continuation obtained");
+
+    let tail_start = initial_actions
+        .len()
+        .saturating_sub(INITIAL_SNAPSHOT_LIMIT);
+    for msg in parse_actions(&initial_actions[tail_start..], &mut seen_ids) {
+        let _ = tx.send(OverlayMessage::Chat(msg));
+    }
 
     loop {
-        let executor = ReqwestExecutor::default();
-        let client = Client::new(executor);
+        let (next_cont, actions, timeout_ms) =
+            match post_get_live_chat(&http, &api_key, &client_version, &continuation).await {
+                Ok(r) => r,
+                Err(e) => {
+                    eprintln!("[YouTube] poll error: {e}");
+                    return;
+                }
+            };
 
-        let context = match StreamContext::new(client, &video_id, StreamChatMode::Top).await {
-            Ok(c) => c,
-            Err(e) => {
-                eprintln!("[YouTube] context error: {e}");
-                tokio::time::sleep(Duration::from_secs(8)).await;
-                continue;
+        for msg in parse_actions(&actions, &mut seen_ids) {
+            let _ = tx.send(OverlayMessage::Chat(msg));
+        }
+
+        match next_cont {
+            Some(c) if !c.is_empty() => continuation = c,
+            _ => {
+                println!("[YouTube] stream ended (no continuation)");
+                return;
             }
-        };
-
-        let mut chat = match Chat::new(context).await {
-            Ok(c) => c,
-            Err(e) => {
-                eprintln!("[YouTube] chat init error: {e}");
-                tokio::time::sleep(Duration::from_secs(8)).await;
-                continue;
-            }
-        };
-
-        // Drain the snapshot of recent messages at connection time, but keep
-        // only the last INITIAL_SNAPSHOT_LIMIT — the rest is pre-connect
-        // history and would flood the overlay on every poll.
-        let mut initial: Vec<ChatEvent> = chat.initial_events().collect();
-        if initial.len() > INITIAL_SNAPSHOT_LIMIT {
-            initial = initial.split_off(initial.len() - INITIAL_SNAPSHOT_LIMIT);
         }
 
-        let before = seen_ids.len();
-        for event in initial {
-            emit_event_dedup(event, &tx, &mut seen_ids);
-        }
-        let new_count = seen_ids.len() - before;
-
-        if new_count > 0 {
-            println!(
-                "[YouTube] poll: +{} new (total {})",
-                new_count,
-                seen_ids.len()
-            );
-        }
-
-        // Chat is dropped here at the end of the iteration, then recreated.
-        // This works around brainrot's signaller hanging on live streams.
-        tokio::time::sleep(Duration::from_secs(8)).await;
+        tokio::time::sleep(Duration::from_millis(timeout_ms)).await;
     }
 }
 
-// --- Input resolver --------------------------------------------------------
+// --- Input resolver (no brainrot) ---
 
-/// Resolves user input to an 11-char video ID.
-/// - 11-char ASCII -> assumed video ID
-/// - @handle -> resolve channel ID from HTML, then query live stream
-/// - UC... (24 chars) -> query live stream directly
-/// - youtube.com URL -> extract handle/ID and resolve
-async fn resolve_video_id<E: RequestExecutor>(
-    client: &Client<E>,
-    input: &str,
-) -> Result<String, String> {
+async fn resolve_video_id(http: &reqwest::Client, input: &str) -> Result<String, String> {
     let input = input.trim();
 
-    // Already a video ID
+    // Direct video ID
     if input.len() == VIDEO_ID_LEN && input.is_ascii() {
         return Ok(input.to_string());
     }
 
     // Handle: @username
     if input.starts_with('@') {
-        let channel_id = resolve_handle_to_channel_id(input).await?;
-        return resolve_channel_to_video(client, &channel_id).await;
+        return resolve_live_from_url(http, &format!("https://www.youtube.com/{input}/live"))
+            .await;
     }
 
-    // Channel ID (UC + 22 chars = 24 total)
-    if input.starts_with("UC") && input.len() == CHANNEL_ID_LEN {
-        return resolve_channel_to_video(client, input).await;
+    // Channel ID: UC...
+    if input.starts_with("UC") && input.len() == 24 {
+        return resolve_live_from_url(
+            http,
+            &format!("https://www.youtube.com/channel/{input}/live"),
+        )
+        .await;
     }
 
     // URL
-    if input.contains("youtube.com") {
-        // Try @handle inside URL
+    if input.contains("youtube.com") || input.contains("youtu.be") {
+        if let Some(id) = extract_video_id_from_url(input) {
+            return Ok(id);
+        }
         if let Some(pos) = input.find("/@") {
             let rest = &input[pos..];
             if let Some(end) = rest.find(|c| c == '/' || c == '?' || c == '&' || c == '#') {
                 let handle = &rest[..end];
-                let channel_id = resolve_handle_to_channel_id(handle).await?;
-                return resolve_channel_to_video(client, &channel_id).await;
+                return resolve_live_from_url(
+                    http,
+                    &format!("https://www.youtube.com{handle}/live"),
+                )
+                .await;
             }
         }
-        // Try /channel/UC...
         if let Some(pos) = input.find("/channel/") {
             let rest = &input[pos + "/channel/".len()..];
             if let Some(end) = rest.find(|c| c == '/' || c == '?' || c == '&' || c == '#') {
                 let channel_id = &rest[..end];
-                if channel_id.starts_with("UC") && channel_id.len() == CHANNEL_ID_LEN {
-                    return resolve_channel_to_video(client, channel_id).await;
+                if channel_id.starts_with("UC") && channel_id.len() == 24 {
+                    return resolve_live_from_url(
+                        http,
+                        &format!("https://www.youtube.com/channel/{channel_id}/live"),
+                    )
+                    .await;
                 }
             }
         }
@@ -247,120 +208,369 @@ async fn resolve_video_id<E: RequestExecutor>(
     ))
 }
 
-/// Resolves a YouTube @handle to a UC... channel ID by fetching the public
-/// channel page and extracting the channel's own externalId.
-async fn resolve_handle_to_channel_id(handle: &str) -> Result<String, String> {
-    let clean = handle.trim().trim_start_matches('@');
-    if clean.is_empty() {
-        return Err("Empty handle".to_string());
-    }
-
-    if let Some(cached) = HANDLE_CACHE.lock().unwrap().get(clean).cloned() {
-        return Ok(cached);
-    }
-
-    let url = format!("https://www.youtube.com/@{}", clean);
-    let client = reqwest::Client::builder()
-        .user_agent("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")
-        .timeout(Duration::from_secs(10))
-        .build()
-        .map_err(|e| e.to_string())?;
-
-    let html = client
-        .get(&url)
+/// Fetch `/live` page for a channel/handle.
+///
+/// Two paths:
+/// 1. Server responds with 302 -> final URL contains `watch?v=...` -> extract
+///    video ID from URL. (Old behaviour, still works sometimes.)
+/// 2. Server responds with 200 (no redirect) -> parse HTML:
+///    `<meta itemprop="videoId">`, `ytInitialPlayerResponse.videoDetails.videoId`,
+///    or any `"videoId":"..."` with valid 11-char format.
+async fn resolve_live_from_url(
+    http: &reqwest::Client,
+    url: &str,
+) -> Result<String, String> {
+    let resp = http
+        .get(url)
+        .header("Accept-Language", "en-US,en;q=0.9")
         .send()
         .await
-        .map_err(|e| format!("Request failed: {e}"))?
+        .map_err(|e| format!("GET {url}: {e}"))?;
+
+    let final_url = resp.url().to_string();
+    if let Some(id) = extract_video_id_from_url(&final_url) {
+        return Ok(id);
+    }
+
+    // No redirect — read the HTML and look for the video ID inside.
+    let html = resp
         .text()
         .await
-        .map_err(|e| format!("Read failed: {e}"))?;
+        .map_err(|e| format!("read body: {e}"))?;
 
-    let channel_id = extract_channel_id_from_html(&html)
-        .ok_or_else(|| format!("Could not find channel ID for @{}", clean))?;
+    if let Some(id) = extract_video_id_from_html(&html) {
+        return Ok(id);
+    }
 
-    HANDLE_CACHE
-        .lock()
-        .unwrap()
-        .insert(clean.to_string(), channel_id.clone());
-
-    Ok(channel_id)
+    Err(format!(
+        "No active live stream (final url: {final_url}, html_len={})",
+        html.len()
+    ))
 }
 
-/// Queries a UC... channel ID for an active live stream and returns its video ID.
-async fn resolve_channel_to_video<E: RequestExecutor>(
-    client: &Client<E>,
-    channel_id: &str,
-) -> Result<String, String> {
-    println!("[YouTube] querying channel streams: {channel_id}");
-    let streams = query_channel(channel_id, client)
-        .await
-        .map_err(|e| format!("query_channel: {e}"))?;
-
-    for s in streams {
-        if matches!(s.status(), StreamStatus::Live) {
-            println!("[YouTube] found live: {} ({})", s.id(), s.title());
-            return Ok(s.id().to_string());
+fn extract_video_id_from_url(url: &str) -> Option<String> {
+    // ...?v=VIDEO_ID
+    if let Some(pos) = url.find("v=") {
+        let rest = &url[pos + 2..];
+        let end = rest
+            .find(|c| c == '&' || c == '#' || c == '/')
+            .unwrap_or(rest.len());
+        let id = &rest[..end];
+        if id.len() == VIDEO_ID_LEN && id.is_ascii() {
+            return Some(id.to_string());
         }
     }
-    Err("No active live stream on this channel".to_string())
+    // /live/VIDEO_ID
+    if let Some(pos) = url.find("/live/") {
+        let rest = &url[pos + 6..];
+        let end = rest
+            .find(|c| c == '?' || c == '#' || c == '/')
+            .unwrap_or(rest.len());
+        let id = &rest[..end];
+        if id.len() == VIDEO_ID_LEN && id.is_ascii() {
+            return Some(id.to_string());
+        }
+    }
+    // youtu.be/VIDEO_ID
+    if let Some(pos) = url.find("youtu.be/") {
+        let rest = &url[pos + 9..];
+        let end = rest
+            .find(|c| c == '?' || c == '#' || c == '/')
+            .unwrap_or(rest.len());
+        let id = &rest[..end];
+        if id.len() == VIDEO_ID_LEN && id.is_ascii() {
+            return Some(id.to_string());
+        }
+    }
+    None
 }
 
-/// Extracts the channel's own UC... ID from YouTube channel page HTML.
-/// Priority: externalId > itemprop="identifier" > first channelId fallback.
-fn extract_channel_id_from_html(html: &str) -> Option<String> {
-    // Pattern 1: "externalId":"UC..."
-    if let Some(pos) = html.find("\"externalId\":\"") {
-        let rest = &html[pos + "\"externalId\":\"".len()..];
-        if let Some(end) = rest.find('"') {
-            let id = &rest[..end];
-            if id.starts_with("UC") && id.len() == CHANNEL_ID_LEN {
-                return Some(id.to_string());
-            }
-        }
+/// Extract a valid 11-char video ID from YouTube HTML.
+/// Tries several places, in order of reliability.
+fn extract_video_id_from_html(html: &str) -> Option<String> {
+    // 1. `<meta itemprop="videoId" content="XXXXXXXXXXX">`
+    if let Some(id) = extract_from_meta(html, "videoId") {
+        return Some(id);
     }
 
-    // Pattern 2: itemprop="identifier" content="UC..."
-    if let Some(pos) = html.find("itemprop=\"identifier\" content=\"") {
-        let rest = &html[pos + "itemprop=\"identifier\" content=\"".len()..];
-        if let Some(end) = rest.find('"') {
-            let id = &rest[..end];
-            if id.starts_with("UC") && id.len() == CHANNEL_ID_LEN {
-                return Some(id.to_string());
-            }
-        }
+    // 2. `"videoDetails":{"videoId":"XXXXXXXXXXX",...`
+    if let Some(id) = extract_after_marker(html, "\"videoDetails\":{\"videoId\":\"") {
+        return Some(id);
     }
 
-    // Fallback: first "channelId":"UC..." (may be a featured channel, but
-    // better than nothing)
-    if let Some(pos) = html.find("\"channelId\":\"") {
-        let rest = &html[pos + "\"channelId\":\"".len()..];
-        if let Some(end) = rest.find('"') {
-            let id = &rest[..end];
-            if id.starts_with("UC") && id.len() == CHANNEL_ID_LEN {
-                return Some(id.to_string());
-            }
-        }
+    // 3. `<link rel="canonical" href="https://www.youtube.com/watch?v=XXX">`
+    if let Some(id) = extract_canonical_video_id(html) {
+        return Some(id);
+    }
+
+    // 4. Fallback: first `"videoId":"XXXXXXXXXXX"` in HTML.
+    if let Some(id) = extract_after_marker(html, "\"videoId\":\"") {
+        return Some(id);
     }
 
     None
 }
 
-// --- Dedup + emit ----------------------------------------------------------
+fn extract_from_meta(html: &str, itemprop: &str) -> Option<String> {
+    let marker = format!("itemprop=\"{itemprop}\"");
+    let pos = html.find(&marker)?;
+    let window = &html[pos..html.len().min(pos + 250)];
+    let content_marker = "content=\"";
+    let cp = window.find(content_marker)?;
+    let after = &window[cp + content_marker.len()..];
+    let end = after.find('"')?;
+    let id = &after[..end];
+    if id.len() == VIDEO_ID_LEN && id.is_ascii() {
+        Some(id.to_string())
+    } else {
+        None
+    }
+}
 
-fn emit_event_dedup(
-    event: ChatEvent,
-    tx: &broadcast::Sender<OverlayMessage>,
-    seen_ids: &mut HashSet<String>,
-) {
-    let id = match &event {
-        ChatEvent::Message { id, .. } => id.as_str(),
-        ChatEvent::Membership { id, .. } => id.as_str(),
-        ChatEvent::MembershipGift { id, .. } => id.as_str(),
-    };
+fn extract_canonical_video_id(html: &str) -> Option<String> {
+    let marker = "rel=\"canonical\"";
+    let pos = html.find(marker)?;
+    let window = &html[pos..html.len().min(pos + 300)];
+    let href_marker = "href=\"";
+    let hp = window.find(href_marker)?;
+    let after = &window[hp + href_marker.len()..];
+    let end = after.find('"')?;
+    let href = &after[..end];
+    extract_video_id_from_url(href)
+}
 
-    if !seen_ids.insert(id.to_string()) {
-        return;
+fn extract_after_marker(html: &str, marker: &str) -> Option<String> {
+    let pos = html.find(marker)?;
+    let after = &html[pos + marker.len()..];
+    let end = after.find('"')?;
+    let id = &after[..end];
+    if id.len() == VIDEO_ID_LEN && id.is_ascii() {
+        Some(id.to_string())
+    } else {
+        None
+    }
+}
+
+// --- InnerTube ---
+
+async fn fetch_live_chat_initial(
+    client: &reqwest::Client,
+    video_id: &str,
+) -> Result<(String, String, String, Vec<Value>), String> {
+    let url = format!("https://www.youtube.com/live_chat?v={video_id}&is_popout=1");
+    let resp = client
+        .get(&url)
+        .header("Accept-Language", "en-US,en;q=0.9")
+        .send()
+        .await
+        .map_err(|e| format!("GET live_chat: {e}"))?;
+
+    if !resp.status().is_success() {
+        return Err(format!("live_chat status: {}", resp.status()));
     }
 
-    handle_event(event, tx);
+    let html = resp
+        .text()
+        .await
+        .map_err(|e| format!("read live_chat: {e}"))?;
+
+    let yt_initial_data = extract_json_after(&html, "ytInitialData")
+        .ok_or_else(|| "ytInitialData not found".to_string())?;
+
+    let api_key = extract_ytcfg_value(&html, "INNERTUBE_API_KEY")
+        .unwrap_or_else(|| FALLBACK_API_KEY.to_string());
+    let client_version = extract_ytcfg_value(&html, "INNERTUBE_CLIENT_VERSION")
+        .unwrap_or_else(|| "2.20240101.00.00".to_string());
+
+    let renderer = yt_initial_data
+        .get("contents")
+        .and_then(|c| c.get("liveChatRenderer"))
+        .ok_or_else(|| "liveChatRenderer not found".to_string())?;
+
+    let continuation = find_continuation(renderer)
+        .ok_or_else(|| "initial continuation not found".to_string())?;
+
+    let actions = renderer
+        .get("actions")
+        .and_then(|a| a.as_array())
+        .cloned()
+        .unwrap_or_default();
+
+    Ok((api_key, client_version, continuation, actions))
+}
+
+async fn post_get_live_chat(
+    client: &reqwest::Client,
+    api_key: &str,
+    client_version: &str,
+    continuation: &str,
+) -> Result<(Option<String>, Vec<Value>, u64), String> {
+    let url = format!(
+        "https://www.youtube.com/youtubei/v1/live_chat/get_live_chat?key={api_key}&prettyPrint=false"
+    );
+
+    let body = serde_json::json!({
+        "context": {
+            "client": {
+                "clientName": "WEB",
+                "clientVersion": client_version,
+                "hl": "en",
+                "gl": "US"
+            }
+        },
+        "continuation": continuation
+    });
+
+    let resp = client
+        .post(&url)
+        .json(&body)
+        .header("Origin", "https://www.youtube.com")
+        .header("Referer", "https://www.youtube.com/")
+        .send()
+        .await
+        .map_err(|e| format!("POST get_live_chat: {e}"))?;
+
+    if !resp.status().is_success() {
+        return Err(format!("get_live_chat status: {}", resp.status()));
+    }
+
+    let json: Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("parse get_live_chat: {e}"))?;
+
+    let lcc = json
+        .get("continuationContents")
+        .and_then(|c| c.get("liveChatContinuation"));
+    let Some(lcc) = lcc else {
+        if !SHAPE_ERROR_LOGGED.swap(true, Ordering::Relaxed) {
+            eprintln!(
+                "[YouTube] ERROR: API shape changed \
+                 (missing continuationContents.liveChatContinuation). \
+                 Update required."
+            );
+        }
+        return Err("API shape changed".to_string());
+    };
+
+    let actions = lcc
+        .get("actions")
+        .and_then(|a| a.as_array())
+        .cloned()
+        .unwrap_or_default();
+
+    let next_continuation = find_continuation_from_lcc(lcc);
+    let timeout_ms = find_timeout_from_lcc(lcc).unwrap_or(DEFAULT_POLL_MS);
+
+    Ok((next_continuation, actions, timeout_ms))
+}
+
+fn find_continuation(renderer: &Value) -> Option<String> {
+    let conts = renderer.get("continuations")?.as_array()?;
+    for c in conts {
+        if let Some(s) = extract_cont_token(c) {
+            return Some(s);
+        }
+    }
+    None
+}
+
+fn find_continuation_from_lcc(lcc: &Value) -> Option<String> {
+    let conts = lcc.get("continuations")?.as_array()?;
+    for c in conts {
+        if let Some(s) = extract_cont_token(c) {
+            return Some(s);
+        }
+    }
+    None
+}
+
+fn extract_cont_token(cont: &Value) -> Option<String> {
+    for key in [
+        "invalidationContinuationData",
+        "reloadContinuationData",
+        "timedContinuationData",
+    ] {
+        if let Some(s) = cont
+            .get(key)
+            .and_then(|d| d.get("continuation"))
+            .and_then(|c| c.as_str())
+        {
+            return Some(s.to_string());
+        }
+    }
+    None
+}
+
+fn find_timeout_from_lcc(lcc: &Value) -> Option<u64> {
+    let conts = lcc.get("continuations")?.as_array()?;
+    for c in conts {
+        for key in [
+            "invalidationContinuationData",
+            "reloadContinuationData",
+            "timedContinuationData",
+        ] {
+            if let Some(t) = c
+                .get(key)
+                .and_then(|d| d.get("timeoutMs"))
+                .and_then(|t| t.as_u64())
+            {
+                return Some(t.max(1000));
+            }
+        }
+    }
+    None
+}
+
+// --- JSON extraction from HTML ---
+
+fn extract_json_after(html: &str, marker: &str) -> Option<Value> {
+    let pos = html.find(marker)?;
+    let rest = &html[pos + marker.len()..];
+    let brace_pos = rest.find('{')?;
+    let start = pos + marker.len() + brace_pos;
+    let json_str = extract_balanced_object(&html[start..])?;
+    serde_json::from_str(&json_str).ok()
+}
+
+fn extract_balanced_object(s: &str) -> Option<String> {
+    let bytes = s.as_bytes();
+    if bytes.first() != Some(&b'{') {
+        return None;
+    }
+    let mut depth = 0i32;
+    let mut in_str = false;
+    let mut escape = false;
+    for (i, &b) in bytes.iter().enumerate() {
+        if in_str {
+            if escape {
+                escape = false;
+            } else if b == b'\\' {
+                escape = true;
+            } else if b == b'"' {
+                in_str = false;
+            }
+            continue;
+        }
+        match b {
+            b'"' => in_str = true,
+            b'{' => depth += 1,
+            b'}' => {
+                depth -= 1;
+                if depth == 0 {
+                    return Some(s[..=i].to_string());
+                }
+            }
+            _ => {}
+        }
+    }
+    None
+}
+
+fn extract_ytcfg_value(html: &str, key: &str) -> Option<String> {
+    let marker = format!("\"{key}\":\"");
+    let pos = html.find(&marker)?;
+    let rest = &html[pos + marker.len()..];
+    let end = rest.find('"')?;
+    Some(rest[..end].to_string())
 }

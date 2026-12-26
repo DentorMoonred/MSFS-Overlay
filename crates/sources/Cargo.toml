@@ -8,7 +8,7 @@ overlay-core = { path = "../core" }
 overlay-config = { path = "../config" }
 
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "sync"] }
-tokio-tungstenite = { version = "0.26", features = ["rustls-tls-webpki-roots"] }
+tokio-tungstenite = { version = "0.26", features = ["native-tls"] }
 futures-util = "0.3"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "cookies"] }
 http = "1"
@@ -17,4 +17,3 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 uuid = "1"
 once_cell = "1"
-brainrot = { git = "https://github.com/pykeio/brainrot.git", features = ["youtube", "twitch", "tls-native"] }

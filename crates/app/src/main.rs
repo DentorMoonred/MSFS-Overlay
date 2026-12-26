@@ -2,15 +2,17 @@
 
 use overlay_config::{Settings, TwitchSettings, VkSettings, YoutubeSettings};
 use overlay_core::{ChatMessage, FlightPlanInfo, OverlayMessage};
+use serde::{Deserialize, Serialize};
+use sources::{spawn_twitch_watcher, spawn_vk_watcher, spawn_youtube_watcher};
 use std::collections::{HashMap, VecDeque};
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use tauri::State;
 use tokio::sync::{broadcast, watch};
-use sources::{spawn_twitch_watcher, spawn_vk_watcher, spawn_youtube_watcher};
 
 const SERVER_PORT: u16 = 8765;
+const GITHUB_REPO: &str = "DentorMoonred/MSFS-Overlay";
 
 struct AppState {
     settings: Mutex<Settings>,
@@ -129,6 +131,84 @@ fn migrate_settings(settings: &mut Settings, skins: &[template_registry::SkinInf
     }
 
     changed
+}
+
+/// UPDATER
+#[derive(Debug, Clone, Serialize)]
+pub struct UpdateInfo {
+    pub version: String,
+    pub url: String,
+}
+
+#[derive(Debug, Deserialize)]
+struct GhRelease {
+    tag_name: String,
+    html_url: String,
+}
+
+fn parse_semver(v: &str) -> Option<(u32, u32, u32)> {
+    let v = v.trim_start_matches('v');
+    let mut parts = v.split('.');
+    let major = parts.next()?.parse().ok()?;
+    let minor = parts.next()?.parse().ok()?;
+    let patch = parts.next()?.parse().ok()?;
+    Some((major, minor, patch))
+}
+
+#[tauri::command]
+async fn check_for_updates() -> Result<Option<UpdateInfo>, String> {
+    let url = format!("https://api.github.com/repos/{GITHUB_REPO}/releases/latest");
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(10))
+        .build()
+        .map_err(|e| e.to_string())?;
+
+    let resp = client
+        .get(&url)
+        .header("User-Agent", "msfs-overlay-updater")
+        .header("Accept", "application/vnd.github+json")
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+
+    if !resp.status().is_success() {
+        return Err(format!("GitHub API status: {}", resp.status()));
+    }
+
+    let release: GhRelease = resp.json().await.map_err(|e| e.to_string())?;
+
+    let current = env!("CARGO_PKG_VERSION");
+    let Some(current_v) = parse_semver(current) else {
+        return Err(format!("invalid current version: {current}"));
+    };
+    let Some(latest_v) = parse_semver(&release.tag_name) else {
+        return Err(format!("invalid release tag: {}", release.tag_name));
+    };
+
+    if latest_v > current_v {
+        Ok(Some(UpdateInfo {
+            version: release.tag_name.trim_start_matches('v').to_string(),
+            url: release.html_url,
+        }))
+    } else {
+        Ok(None)
+    }
+}
+
+#[tauri::command]
+fn open_url(url: String) -> Result<(), String> {
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("rundll32")
+            .args(["url.dll,FileProtocolHandler", &url])
+            .spawn()
+            .map_err(|e| e.to_string())?;
+        Ok(())
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        Err("open_url is Windows-only".to_string())
+    }
 }
 
 /// TAURI COMMANDS
@@ -398,6 +478,8 @@ fn main() {
             set_active,
             get_server_url,
             get_active_url,
+            check_for_updates,
+            open_url,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
